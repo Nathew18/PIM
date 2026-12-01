@@ -9,6 +9,7 @@ import com.pim.wspolnemieszkanie.fakes.testItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +33,24 @@ class ShoppingViewModelTest {
         // then
         assertEquals(listOf("b", "a"), viewModel.items.map { it.id })
         assertFalse(viewModel.isLoading)
+    }
+
+    @Test
+    fun shouldShowItemsAgain_whenRetryingAfterLoadError() {
+        // given
+        repository.failObserving = true
+        viewModel.bind(testFlat())
+        val errorBeforeRetry = viewModel.loadError
+        repository.failObserving = false
+        repository.items.value = listOf(testItem("a", bought = false))
+
+        // when
+        viewModel.retry()
+
+        // then
+        assertNotNull(errorBeforeRetry)
+        assertNull(viewModel.loadError)
+        assertEquals(listOf("a"), viewModel.items.map { it.id })
     }
 
     @Test

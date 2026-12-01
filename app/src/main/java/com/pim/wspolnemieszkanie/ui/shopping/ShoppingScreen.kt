@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.ShoppingItem
+import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.components.PlaceholderScreen
 
 @Composable
@@ -100,6 +101,9 @@ fun ShoppingScreen(flat: Flat?, viewModel: ShoppingViewModel) {
         }
 
         when {
+            viewModel.loadError != null -> {
+                LoadErrorMessage(viewModel.loadError.orEmpty(), onRetry = viewModel::retry)
+            }
             viewModel.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

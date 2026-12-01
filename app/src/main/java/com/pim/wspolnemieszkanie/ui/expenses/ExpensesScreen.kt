@@ -49,6 +49,7 @@ import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.Settlement
 import com.pim.wspolnemieszkanie.ui.addexpense.AddExpenseActivity
 import com.pim.wspolnemieszkanie.ui.addexpense.AddExpenseRequest
+import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.components.PlaceholderScreen
 import java.time.Instant
 import java.time.YearMonth
@@ -90,6 +91,10 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
                 contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                viewModel.loadError?.let { message ->
+                    item { LoadErrorMessage(message, onRetry = viewModel::retry) }
+                }
+
                 item { BalanceCard(viewModel, onSettle = { debtToSettle = it }) }
 
                 viewModel.errorMessage?.let { message ->

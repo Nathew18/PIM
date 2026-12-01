@@ -47,10 +47,12 @@ class FakeFlatRepository : FlatRepository {
 
 class FakeShoppingRepository : ShoppingRepository {
     val items = MutableStateFlow<List<ShoppingItem>>(emptyList())
+    var failObserving = false
     var writeResult: OperationResult = OperationResult.Success
     val added = mutableListOf<Pair<String, Int>>()
 
-    override fun observeItems(flatId: String): Flow<List<ShoppingItem>> = items
+    override fun observeItems(flatId: String): Flow<List<ShoppingItem>> =
+        if (failObserving) flow { throw RuntimeException("offline") } else items
 
     override suspend fun addItem(flatId: String, name: String, quantity: Int, addedBy: String): OperationResult {
         added += name to quantity

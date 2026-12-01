@@ -34,6 +34,10 @@ class FlatViewModel(
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
+    var loadError by mutableStateOf<String?>(null)
+        private set
+
     val currentUserId: String?
         get() = auth.currentUserId
 
@@ -88,6 +92,10 @@ class FlatViewModel(
         }
     }
 
+    fun retry() {
+        observeFlat(currentUserId)
+    }
+
     fun clearError() {
         errorMessage = null
     }
@@ -114,6 +122,7 @@ class FlatViewModel(
         flatJob = null
         flat = null
         errorMessage = null
+        loadError = null
         isLoading = userId != null
         if (userId == null) return
 
@@ -121,7 +130,7 @@ class FlatViewModel(
             repository.observeUserFlat(userId)
                 .catch {
                     isLoading = false
-                    errorMessage = "Nie udało się wczytać mieszkania"
+                    loadError = "Nie udało się wczytać mieszkania"
                 }
                 .collect { newFlat ->
                     flat = newFlat

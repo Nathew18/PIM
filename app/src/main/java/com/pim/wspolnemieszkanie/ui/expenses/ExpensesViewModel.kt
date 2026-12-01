@@ -28,7 +28,8 @@ class ExpensesViewModel(
     private val auth: AuthRepository = FirebaseAuthRepository(),
 ) : ViewModel() {
 
-    private var flatId: String? = null
+    private var flat: Flat? = null
+    private val flatId: String? get() = flat?.id
     private var observeJob: Job? = null
 
     // Blokuje drugą spłatę, zanim lokalny zapis wróci w obserwowanej liście i przeliczy długi.
@@ -44,6 +45,10 @@ class ExpensesViewModel(
     var isLoading by mutableStateOf(true)
         private set
     var errorMessage by mutableStateOf<String?>(null)
+        private set
+
+    // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
+    var loadError by mutableStateOf<String?>(null)
         private set
 
     // null = bez filtra.
@@ -72,21 +77,23 @@ class ExpensesViewModel(
     fun bind(flat: Flat) {
         memberIds = flat.memberIds
         memberNames = flat.memberNames
-        if (flat.id == flatId) return
+        val isSameFlat = flat.id == flatId
+        this.flat = flat
+        if (isSameFlat) return
 
-        flatId = flat.id
         observeJob?.cancel()
         expenses = emptyList()
         settlements = emptyList()
         isSettling = false
         isLoading = true
         errorMessage = null
+        loadError = null
         observeJob = viewModelScope.launch {
             launch {
                 repository.observeExpenses(flat.id)
                     .catch {
                         isLoading = false
-                        errorMessage = "Nie udało się wczytać wydatków"
+                        loadError = "Nie udało się wczytać wydatków"
                     }
                     .collect {
                         expenses = it
@@ -95,7 +102,7 @@ class ExpensesViewModel(
             }
             launch {
                 repository.observeSettlements(flat.id)
-                    .catch { errorMessage = "Nie udało się wczytać spłat" }
+                    .catch { loadError = "Nie udało się wczytać spłat" }
                     .collect {
                         settlements = it
                         isSettling = false
@@ -108,9 +115,15 @@ class ExpensesViewModel(
         isSettling = false
         observeJob?.cancel()
         observeJob = null
-        flatId = null
+        flat = null
         expenses = emptyList()
         settlements = emptyList()
+    }
+
+    fun retry() {
+        val current = flat ?: return
+        flat = null
+        bind(current)
     }
 
     fun displayName(uid: String): String = when {

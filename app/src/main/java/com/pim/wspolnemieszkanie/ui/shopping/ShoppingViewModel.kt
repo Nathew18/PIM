@@ -21,7 +21,8 @@ class ShoppingViewModel(
     private val auth: AuthRepository = FirebaseAuthRepository(),
 ) : ViewModel() {
 
-    private var flatId: String? = null
+    private var flat: Flat? = null
+    private val flatId: String? get() = flat?.id
     private var itemsJob: Job? = null
 
     var items by mutableStateOf<List<ShoppingItem>>(emptyList())
@@ -31,21 +32,26 @@ class ShoppingViewModel(
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
+    var loadError by mutableStateOf<String?>(null)
+        private set
+
     val currentUserId: String get() = auth.currentUserId.orEmpty()
 
     fun bind(flat: Flat) {
         if (flat.id == flatId) return
-        flatId = flat.id
+        this.flat = flat
         itemsJob?.cancel()
         items = emptyList()
         isLoading = true
         errorMessage = null
+        loadError = null
 
         itemsJob = viewModelScope.launch {
             repository.observeItems(flat.id)
                 .catch {
                     isLoading = false
-                    errorMessage = "Nie udało się wczytać listy zakupów"
+                    loadError = "Nie udało się wczytać listy zakupów"
                 }
                 .collect { list ->
                     // Niekupione na górze, kupione na dole
@@ -58,8 +64,14 @@ class ShoppingViewModel(
     fun unbind() {
         itemsJob?.cancel()
         itemsJob = null
-        flatId = null
+        flat = null
         items = emptyList()
+    }
+
+    fun retry() {
+        val current = flat ?: return
+        flat = null
+        bind(current)
     }
 
     fun addItem(name: String, quantityText: String): Boolean {

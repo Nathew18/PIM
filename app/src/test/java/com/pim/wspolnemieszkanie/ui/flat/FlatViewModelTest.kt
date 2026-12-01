@@ -44,7 +44,23 @@ class FlatViewModelTest {
 
         // then
         assertFalse(viewModel.isLoading)
-        assertNotNull(viewModel.errorMessage)
+        assertNotNull(viewModel.loadError)
+    }
+
+    @Test
+    fun shouldLoadFlatAgain_whenRetryingAfterError() {
+        // given
+        repository.failObserving = true
+        val viewModel = FlatViewModel(repository, auth)
+        repository.failObserving = false
+        repository.flat.value = testFlat()
+
+        // when
+        viewModel.retry()
+
+        // then
+        assertNull(viewModel.loadError)
+        assertEquals(testFlat(), viewModel.flat)
     }
 
     @Test

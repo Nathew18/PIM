@@ -46,6 +46,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.pim.wspolnemieszkanie.domain.model.Flat
+import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 
 @Composable
 fun FlatScreen(viewModel: FlatViewModel, onLogout: () -> Unit) {
@@ -67,7 +68,11 @@ fun FlatScreen(viewModel: FlatViewModel, onLogout: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (flat == null) {
+        val loadError = viewModel.loadError
+        if (loadError != null) {
+            // Bez danych nie wiemy, czy użytkownik ma już mieszkanie, więc nie pokazujemy formularzy.
+            LoadErrorMessage(loadError, onRetry = viewModel::retry)
+        } else if (flat == null) {
             CreateFlatForm(viewModel)
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             JoinFlatForm(viewModel)
