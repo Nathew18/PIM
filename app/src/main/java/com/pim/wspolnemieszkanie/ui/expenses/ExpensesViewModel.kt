@@ -1,11 +1,13 @@
 package com.pim.wspolnemieszkanie.ui.expenses
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.ExpenseRepository
 import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
@@ -39,16 +41,18 @@ class ExpensesViewModel(
         private set
     var settlements by mutableStateOf<List<Settlement>>(emptyList())
         private set
-    private var memberIds by mutableStateOf<List<String>>(emptyList())
-    private var memberNames by mutableStateOf<Map<String, String>>(emptyMap())
+    var memberIds by mutableStateOf<List<String>>(emptyList())
+        private set
+    var memberNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
 
     var isLoading by mutableStateOf(true)
         private set
-    var errorMessage by mutableStateOf<String?>(null)
+    var errorMessage by mutableStateOf<Int?>(null)
         private set
 
     // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
-    var loadError by mutableStateOf<String?>(null)
+    var loadError by mutableStateOf<Int?>(null)
         private set
 
     // null = bez filtra.
@@ -93,7 +97,7 @@ class ExpensesViewModel(
                 repository.observeExpenses(flat.id)
                     .catch {
                         isLoading = false
-                        loadError = "Nie udało się wczytać wydatków"
+                        loadError = R.string.expenses_error_load
                     }
                     .collect {
                         expenses = it
@@ -102,7 +106,7 @@ class ExpensesViewModel(
             }
             launch {
                 repository.observeSettlements(flat.id)
-                    .catch { loadError = "Nie udało się wczytać spłat" }
+                    .catch { loadError = R.string.expenses_error_load_settlements }
                     .collect {
                         settlements = it
                         isSettling = false
@@ -126,18 +130,12 @@ class ExpensesViewModel(
         bind(current)
     }
 
-    fun displayName(uid: String): String = when {
-        uid == currentUserId -> "Ty"
-        uid in memberIds -> memberNames[uid] ?: "Współlokator"
-        else -> "Były współlokator"
-    }
-
     fun deleteExpense(expense: Expense) {
         val flatId = flatId ?: return
         viewModelScope.launch {
             when (repository.deleteExpense(flatId, expense.id)) {
                 is OperationResult.Success -> Unit
-                is OperationResult.Error -> errorMessage = "Nie udało się usunąć wydatku"
+                is OperationResult.Error -> errorMessage = R.string.expenses_error_delete
             }
         }
     }
@@ -154,7 +152,7 @@ class ExpensesViewModel(
                 is OperationResult.Success -> Unit
                 is OperationResult.Error -> {
                     isSettling = false
-                    errorMessage = "Nie udało się zapisać spłaty"
+                    errorMessage = R.string.expenses_error_settle
                 }
             }
         }

@@ -11,9 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.domain.model.Settlement
@@ -35,7 +37,7 @@ fun ExpenseRow(expense: Expense, myShare: Long?, paidByName: String, onClick: ()
             ) {
                 Text(expense.description, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "${dayLabel(expense.date)} · płacił(a): $paidByName",
+                    stringResource(R.string.expenses_paid_by_line, dayLabel(expense.date), paidByName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -46,7 +48,7 @@ fun ExpenseRow(expense: Expense, myShare: Long?, paidByName: String, onClick: ()
                 Text(Money.format(expense.amount), fontWeight = FontWeight.Bold)
                 if (myShare != null) {
                     Text(
-                        "Twoje: ${Money.format(myShare)}",
+                        stringResource(R.string.expenses_my_share, Money.format(myShare)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -65,7 +67,12 @@ fun SettlementRow(settlement: Settlement, displayName: (String) -> String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "✅ ${displayName(settlement.from)} → ${displayName(settlement.to)} · ${dayLabel(settlement.date)}",
+            stringResource(
+                R.string.expenses_settlement_line,
+                displayName(settlement.from),
+                displayName(settlement.to),
+                dayLabel(settlement.date),
+            ),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
             maxLines = 1,

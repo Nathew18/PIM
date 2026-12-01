@@ -24,7 +24,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
@@ -33,6 +36,7 @@ import com.pim.wspolnemieszkanie.ui.addexpense.AddExpenseActivity
 import com.pim.wspolnemieszkanie.ui.addexpense.AddExpenseRequest
 import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.components.PlaceholderScreen
+import com.pim.wspolnemieszkanie.ui.components.rememberDisplayName
 import com.pim.wspolnemieszkanie.ui.expenses.components.BalanceCard
 import com.pim.wspolnemieszkanie.ui.expenses.components.ExpenseDetailsDialog
 import com.pim.wspolnemieszkanie.ui.expenses.components.ExpenseRow
@@ -44,23 +48,27 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
     if (flat == null) {
-        PlaceholderScreen("Wydatki", "Najpierw utwórz mieszkanie albo dołącz do niego w zakładce Mieszkanie")
+        PlaceholderScreen(stringResource(R.string.no_flat_title_expenses), stringResource(R.string.no_flat_description))
         return
     }
     LaunchedEffect(flat) { viewModel.bind(flat) }
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val addExpense = rememberLauncherForActivityResult(AddExpenseActivity.Contract()) { added ->
         if (added != null) {
             scope.launch {
-                snackbarHostState.showSnackbar("Dodano: ${added.description} (${Money.format(added.amount)})")
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.expenses_added, added.description, Money.format(added.amount)),
+                )
             }
         }
     }
 
     var selectedExpense by remember { mutableStateOf<Expense?>(null) }
     var debtToSettle by remember { mutableStateOf<Debt?>(null) }
+    val displayName = rememberDisplayName(viewModel.currentUserId, viewModel.memberIds, viewModel.memberNames)
 
     Box(Modifier.fillMaxSize()) {
         if (viewModel.isLoading) {
@@ -68,6 +76,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
         } else {
             ExpensesList(
                 viewModel = viewModel,
+                displayName = displayName,
                 onExpenseClick = { selectedExpense = it },
                 onSettle = { debtToSettle = it },
             )
@@ -76,7 +85,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
         ExtendedFloatingActionButton(
             onClick = { addExpense.launch(AddExpenseRequest(flat)) },
             icon = { Text("+", style = MaterialTheme.typography.titleLarge) },
-            text = { Text("Dodaj wydatek") },
+            text = { Text(stringResource(R.string.expenses_add)) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
@@ -93,7 +102,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
         ExpenseDetailsDialog(
             expense = expense,
             canDelete = expense.createdBy == viewModel.currentUserId,
-            displayName = viewModel::displayName,
+            displayName = displayName,
             onDelete = { viewModel.deleteExpense(expense) },
             onDismiss = { selectedExpense = null },
         )
@@ -102,7 +111,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
     debtToSettle?.let { debt ->
         SettleDebtDialog(
             debt = debt,
-            displayName = viewModel::displayName,
+            displayName = displayName,
             onConfirm = { viewModel.settle(debt) },
             onDismiss = { debtToSettle = null },
         )
@@ -112,6 +121,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
 @Composable
 private fun ExpensesList(
     viewModel: ExpensesViewModel,
+    displayName: (String) -> String,
     onExpenseClick: (Expense) -> Unit,
     onSettle: (Debt) -> Unit,
 ) {
@@ -128,7 +138,7 @@ private fun ExpensesList(
                 myBalance = viewModel.myBalance,
                 debts = viewModel.debts,
                 currentUserId = viewModel.currentUserId,
-                displayName = viewModel::displayName,
+                displayName = displayName,
                 onSettle = onSettle,
             )
         }
@@ -136,7 +146,7 @@ private fun ExpensesList(
         viewModel.errorMessage?.let { message ->
             item {
                 Text(
-                    message,
+                    stringResource(message),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.clickable { viewModel.clearError() },
                 )
@@ -158,11 +168,9 @@ private fun ExpensesList(
         if (filtered.isEmpty()) {
             item {
                 Text(
-                    if (viewModel.expenses.isEmpty()) {
-                        "Nie ma jeszcze wydatków. Dodaj pierwszy przyciskiem na dole."
-                    } else {
-                        "Brak wydatków dla wybranych filtrów."
-                    },
+                    stringResource(
+                        if (viewModel.expenses.isEmpty()) R.string.expenses_empty else R.string.expenses_empty_filtered,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
@@ -172,7 +180,7 @@ private fun ExpensesList(
             ExpenseRow(
                 expense = expense,
                 myShare = expense.shares[viewModel.currentUserId],
-                paidByName = viewModel.displayName(expense.paidBy),
+                paidByName = displayName(expense.paidBy),
                 onClick = { onExpenseClick(expense) },
             )
         }
@@ -180,13 +188,13 @@ private fun ExpensesList(
         if (viewModel.settlements.isNotEmpty()) {
             item {
                 Text(
-                    "Spłaty",
+                    stringResource(R.string.expenses_settlements),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
             items(viewModel.settlements.take(10), key = { "s-" + it.id }) { settlement ->
-                SettlementRow(settlement, displayName = viewModel::displayName)
+                SettlementRow(settlement, displayName = displayName)
             }
         }
     }

@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.flat.components.CreateFlatForm
 import com.pim.wspolnemieszkanie.ui.flat.components.FlatDetails
@@ -65,11 +67,11 @@ fun FlatScreen(viewModel: FlatViewModel, onLogout: () -> Unit) {
         }
 
         viewModel.errorMessage?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         }
 
         OutlinedButton(onClick = onLogout) {
-            Text("Wyloguj się")
+            Text(stringResource(R.string.flat_logout))
         }
     }
 }

@@ -32,7 +32,7 @@
         <activity
             android:name=".ui.addexpense.AddExpenseActivity"
             android:exported="false"
-            android:label="Nowy wydatek"
+            android:label="@string/add_expense_title"
             android:theme="@style/Theme.WspolneMieszkanie"
             android:windowSoftInputMode="adjustResize" />
     </application>

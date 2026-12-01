@@ -1,5 +1,6 @@
 package com.pim.wspolnemieszkanie.ui.main
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.ui.chores.ChoresScreen
 import com.pim.wspolnemieszkanie.ui.expenses.ExpensesScreen
 import com.pim.wspolnemieszkanie.ui.expenses.ExpensesViewModel
@@ -22,11 +25,11 @@ import com.pim.wspolnemieszkanie.ui.flat.FlatViewModel
 import com.pim.wspolnemieszkanie.ui.shopping.ShoppingScreen
 import com.pim.wspolnemieszkanie.ui.shopping.ShoppingViewModel
 
-enum class Tab(val label: String, val icon: String) {
-    EXPENSES("Wydatki", "💰"),
-    SHOPPING("Zakupy", "🛒"),
-    CHORES("Obowiązki", "🧹"),
-    FLAT("Mieszkanie", "🏠"),
+enum class Tab(@StringRes val label: Int, val icon: String) {
+    EXPENSES(R.string.tab_expenses, "💰"),
+    SHOPPING(R.string.tab_shopping, "🛒"),
+    CHORES(R.string.tab_chores, "🧹"),
+    FLAT(R.string.tab_flat, "🏠"),
 }
 
 @Composable
@@ -55,7 +58,7 @@ fun MainScreen(
                         selected = tab == selectedTab,
                         onClick = { selectedTab = tab },
                         icon = { Text(tab.icon) },
-                        label = { Text(tab.label) },
+                        label = { Text(stringResource(tab.label)) },
                     )
                 }
             }

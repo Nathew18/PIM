@@ -1,10 +1,12 @@
 package com.pim.wspolnemieszkanie.ui.flat
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirestoreFlatRepository
@@ -31,11 +33,11 @@ class FlatViewModel(
         private set
     var isSaving by mutableStateOf(false)
         private set
-    var errorMessage by mutableStateOf<String?>(null)
+    var errorMessage by mutableStateOf<Int?>(null)
         private set
 
     // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
-    var loadError by mutableStateOf<String?>(null)
+    var loadError by mutableStateOf<Int?>(null)
         private set
 
     val currentUserId: String?
@@ -52,14 +54,14 @@ class FlatViewModel(
     fun createFlat(name: String) {
         val userId = currentUserId ?: return
         if (name.isBlank()) {
-            errorMessage = "Podaj nazwę mieszkania"
+            errorMessage = R.string.flat_error_missing_name
             return
         }
         save {
             when (repository.createFlat(name.trim(), userId, currentUserName())) {
                 is OperationResult.Success -> isSaving = false
                 is OperationResult.Error ->
-                    showError("Nie udało się utworzyć mieszkania, sprawdź połączenie z internetem")
+                    showError(R.string.flat_error_create)
             }
         }
     }
@@ -68,14 +70,14 @@ class FlatViewModel(
         val userId = currentUserId ?: return
         val code = normalizeInviteCode(codeText)
         if (!isValidInviteCode(code)) {
-            errorMessage = "Nieprawidłowy kod zaproszenia"
+            errorMessage = R.string.flat_error_invalid_code
             return
         }
         save {
             when (repository.joinFlat(code, userId, currentUserName())) {
                 is JoinFlatResult.Success -> isSaving = false
-                is JoinFlatResult.CodeNotFound -> showError("Nie ma mieszkania z tym kodem")
-                is JoinFlatResult.Error -> showError("Nie udało się dołączyć, sprawdź połączenie z internetem")
+                is JoinFlatResult.CodeNotFound -> showError(R.string.flat_error_code_not_found)
+                is JoinFlatResult.Error -> showError(R.string.flat_error_join)
             }
         }
     }
@@ -87,7 +89,7 @@ class FlatViewModel(
             when (repository.leaveFlat(currentFlat, userId)) {
                 is OperationResult.Success -> isSaving = false
                 is OperationResult.Error ->
-                    showError("Nie udało się opuścić mieszkania, sprawdź połączenie z internetem")
+                    showError(R.string.flat_error_leave)
             }
         }
     }
@@ -101,10 +103,11 @@ class FlatViewModel(
     }
 
     fun showScannerError() {
-        errorMessage = "Nie udało się uruchomić skanera, wpisz kod ręcznie"
+        errorMessage = R.string.flat_error_scanner
     }
 
-    private fun currentUserName(): String = auth.currentUserName ?: "Współlokator"
+    // Pusty, gdy konto nie ma imienia ani e-maila. UI pokazuje wtedy domyślną nazwę.
+    private fun currentUserName(): String = auth.currentUserName.orEmpty()
 
     private fun save(action: suspend () -> Unit) {
         isSaving = true
@@ -112,7 +115,7 @@ class FlatViewModel(
         viewModelScope.launch { action() }
     }
 
-    private fun showError(message: String) {
+    private fun showError(@StringRes message: Int) {
         isSaving = false
         errorMessage = message
     }
@@ -130,7 +133,7 @@ class FlatViewModel(
             repository.observeUserFlat(userId)
                 .catch {
                     isLoading = false
-                    loadError = "Nie udało się wczytać mieszkania"
+                    loadError = R.string.flat_error_load
                 }
                 .collect { newFlat ->
                     flat = newFlat

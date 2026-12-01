@@ -15,9 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 
 // onAdd zwraca false przy błędzie walidacji, wtedy pola zostają wypełnione.
 @Composable
@@ -36,7 +38,7 @@ fun AddItemForm(onAdd: (name: String, quantityText: String) -> Boolean, onInputC
                 name = it
                 onInputChange()
             },
-            label = { Text("Co kupić?") },
+            label = { Text(stringResource(R.string.shopping_item_name)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.weight(1f),
@@ -47,7 +49,7 @@ fun AddItemForm(onAdd: (name: String, quantityText: String) -> Boolean, onInputC
                 quantityText = input.filter { it.isDigit() }.take(3)
                 onInputChange()
             },
-            label = { Text("Ilość") },
+            label = { Text(stringResource(R.string.shopping_quantity)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.width(76.dp),
@@ -60,7 +62,7 @@ fun AddItemForm(onAdd: (name: String, quantityText: String) -> Boolean, onInputC
                 }
             },
         ) {
-            Text("Dodaj")
+            Text(stringResource(R.string.action_add))
         }
     }
 }

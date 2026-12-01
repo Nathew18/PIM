@@ -1,5 +1,6 @@
 package com.pim.wspolnemieszkanie.ui.shopping
 
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.fakes.FakeAuthRepository
 import com.pim.wspolnemieszkanie.fakes.FakeShoppingRepository
@@ -90,6 +91,6 @@ class ShoppingViewModelTest {
         viewModel.addItem("Mleko", "1")
 
         // then
-        assertEquals("Nie udało się dodać produktu", viewModel.errorMessage)
+        assertEquals(R.string.shopping_error_add, viewModel.errorMessage)
     }
 }

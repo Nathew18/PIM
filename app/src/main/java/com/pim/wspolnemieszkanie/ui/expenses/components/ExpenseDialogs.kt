@@ -11,13 +11,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.ui.expenses.icon
-import com.pim.wspolnemieszkanie.ui.expenses.label
+import com.pim.wspolnemieszkanie.ui.expenses.labelRes
 
 // Usunąć może tylko osoba, która dodała wydatek (canDelete).
 @Composable
@@ -33,11 +35,11 @@ fun ExpenseDetailsDialog(
         title = { Text(expense.description) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${expense.category.icon} ${expense.category.label} · ${dayLabel(expense.date)}")
-                Text("Kwota: ${Money.format(expense.amount)}", fontWeight = FontWeight.SemiBold)
-                Text("Zapłacił(a): ${displayName(expense.paidBy)}")
+                Text("${expense.category.icon} ${stringResource(expense.category.labelRes)} · ${dayLabel(expense.date)}")
+                Text(stringResource(R.string.expense_details_amount, Money.format(expense.amount)), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.expense_details_paid_by, displayName(expense.paidBy)))
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("Podział", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.expense_details_split), style = MaterialTheme.typography.titleSmall)
                 expense.shares.forEach { (uid, share) ->
                     Row {
                         Text(displayName(uid), modifier = Modifier.weight(1f))
@@ -46,13 +48,13 @@ fun ExpenseDetailsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
         dismissButton = {
             if (canDelete) {
                 TextButton(onClick = {
                     onDelete()
                     onDismiss()
-                }) { Text("Usuń", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             }
         },
     )
@@ -67,19 +69,23 @@ fun SettleDebtDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Oznaczyć jako spłacone?") },
+        title = { Text(stringResource(R.string.debt_settle_title)) },
         text = {
             Text(
-                "${displayName(debt.from)} → ${displayName(debt.to)}: " +
-                    "${Money.format(debt.amount)}.\nZrób to dopiero, gdy pieniądze faktycznie zostały oddane."
+                stringResource(
+                    R.string.debt_settle_message,
+                    displayName(debt.from),
+                    displayName(debt.to),
+                    Money.format(debt.amount),
+                ),
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()
                 onDismiss()
-            }) { Text("Spłacone") }
+            }) { Text(stringResource(R.string.debt_settle)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

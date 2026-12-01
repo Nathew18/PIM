@@ -21,11 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.model.Flat
+import com.pim.wspolnemieszkanie.ui.components.memberName
 
 @Composable
 fun FlatDetails(flat: Flat, currentUserId: String?, isSaving: Boolean, onLeave: () -> Unit) {
@@ -36,17 +39,16 @@ fun FlatDetails(flat: Flat, currentUserId: String?, isSaving: Boolean, onLeave: 
 
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-    Text("Współlokatorzy", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.flat_members), style = MaterialTheme.typography.titleMedium)
     flat.memberIds.forEach { memberId ->
-        val name = flat.memberNames[memberId] ?: "Współlokator"
-        Text(if (memberId == currentUserId) "$name (Ty)" else name)
+        Text(memberName(flat.memberNames[memberId], isCurrentUser = memberId == currentUserId))
     }
 
     OutlinedButton(
         onClick = { showLeaveDialog = true },
         enabled = !isSaving,
     ) {
-        Text("Opuść mieszkanie")
+        Text(stringResource(R.string.flat_leave))
     }
 
     if (showLeaveDialog) {
@@ -65,10 +67,10 @@ fun FlatDetails(flat: Flat, currentUserId: String?, isSaving: Boolean, onLeave: 
 private fun InviteCode(code: String) {
     val qrBitmap = remember(code) { createQrBitmap(code) }
 
-    Text("Kod zaproszenia", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.flat_invite_code), style = MaterialTheme.typography.titleMedium)
     Image(
         bitmap = qrBitmap.asImageBitmap(),
-        contentDescription = "Kod QR zaproszenia $code",
+        contentDescription = stringResource(R.string.flat_qr_description, code),
         contentScale = ContentScale.Fit,
         filterQuality = FilterQuality.None,
         modifier = Modifier.size(200.dp),
@@ -84,24 +86,22 @@ private fun InviteCode(code: String) {
 private fun LeaveFlatDialog(isLastMember: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Opuścić mieszkanie?") },
+        title = { Text(stringResource(R.string.flat_leave_title)) },
         text = {
             Text(
-                if (isLastMember) {
-                    "Jesteś ostatnią osobą, więc mieszkanie zostanie usunięte."
-                } else {
-                    "Aby wrócić, potrzebny będzie kod zaproszenia."
-                },
+                stringResource(
+                    if (isLastMember) R.string.flat_leave_last_member else R.string.flat_leave_other_members,
+                ),
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Opuść")
+                Text(stringResource(R.string.flat_leave_confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

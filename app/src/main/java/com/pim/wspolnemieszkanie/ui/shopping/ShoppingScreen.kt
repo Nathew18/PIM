@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.components.PlaceholderScreen
@@ -25,7 +27,7 @@ import com.pim.wspolnemieszkanie.ui.shopping.components.ShoppingItemRow
 @Composable
 fun ShoppingScreen(flat: Flat?, viewModel: ShoppingViewModel) {
     if (flat == null) {
-        PlaceholderScreen("Zakupy", "Najpierw utwórz lub dołącz do mieszkania w zakładce Mieszkanie.")
+        PlaceholderScreen(stringResource(R.string.no_flat_title_shopping), stringResource(R.string.no_flat_description))
         return
     }
 
@@ -37,12 +39,12 @@ fun ShoppingScreen(flat: Flat?, viewModel: ShoppingViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Lista zakupów", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.shopping_title), style = MaterialTheme.typography.headlineMedium)
 
         AddItemForm(onAdd = viewModel::addItem, onInputChange = viewModel::clearError)
 
         viewModel.errorMessage?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         }
 
         val loadError = viewModel.loadError
@@ -56,7 +58,7 @@ fun ShoppingScreen(flat: Flat?, viewModel: ShoppingViewModel) {
             viewModel.items.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "Lista zakupów jest pusta.",
+                        stringResource(R.string.shopping_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

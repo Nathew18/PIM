@@ -15,21 +15,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.pim.wspolnemieszkanie.R
 
 @Composable
 fun CreateFlatForm(isSaving: Boolean, onCreate: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
 
-    Text("Utwórz mieszkanie", style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.flat_create_title), style = MaterialTheme.typography.headlineSmall)
     OutlinedTextField(
         value = name,
         onValueChange = { name = it },
-        label = { Text("Nazwa mieszkania") },
+        label = { Text(stringResource(R.string.flat_name)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -38,7 +40,7 @@ fun CreateFlatForm(isSaving: Boolean, onCreate: (String) -> Unit) {
         enabled = !isSaving,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Utwórz")
+        Text(stringResource(R.string.flat_create))
     }
 }
 
@@ -52,12 +54,12 @@ fun JoinFlatForm(
     val context = LocalContext.current
     var code by rememberSaveable { mutableStateOf("") }
 
-    Text("Dołącz do mieszkania", style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.flat_join_title), style = MaterialTheme.typography.headlineSmall)
     OutlinedTextField(
         value = code,
         // Bez zamiany na wielkie litery przy pisaniu, bo klawiatura gubi wtedy znaki. Robi to joinFlat.
         onValueChange = { code = it },
-        label = { Text("Kod zaproszenia") },
+        label = { Text(stringResource(R.string.flat_invite_code)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth(),
@@ -67,7 +69,7 @@ fun JoinFlatForm(
         enabled = !isSaving,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Dołącz")
+        Text(stringResource(R.string.flat_join))
     }
     OutlinedButton(
         onClick = {
@@ -77,7 +79,7 @@ fun JoinFlatForm(
         enabled = !isSaving,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Zeskanuj kod QR")
+        Text(stringResource(R.string.flat_scan_qr))
     }
 }
 

@@ -23,17 +23,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.BalanceCalculator
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
 import com.pim.wspolnemieszkanie.ui.addexpense.components.ChipSelector
 import com.pim.wspolnemieszkanie.ui.addexpense.components.ParticipantsSection
 import com.pim.wspolnemieszkanie.ui.addexpense.components.SectionTitle
+import com.pim.wspolnemieszkanie.ui.components.memberName
 import com.pim.wspolnemieszkanie.ui.expenses.icon
-import com.pim.wspolnemieszkanie.ui.expenses.label
+import com.pim.wspolnemieszkanie.ui.expenses.labelRes
 
 @Composable
 fun AddExpenseScreen(
@@ -45,11 +48,10 @@ fun AddExpenseScreen(
     onCancel: () -> Unit,
 ) {
     val memberIds = members.map { it.first }
-    val names = members.toMap()
-    fun nameOf(uid: String): String {
-        val name = names[uid].orEmpty()
-        return if (uid == viewModel.currentUserId) "$name (Ty)" else name
+    val names = members.associate { (uid, name) ->
+        uid to memberName(name, isCurrentUser = uid == viewModel.currentUserId)
     }
+    fun nameOf(uid: String): String = names[uid].orEmpty()
 
     var amountText by rememberSaveable { mutableStateOf(draft.amountText) }
     var description by rememberSaveable { mutableStateOf(draft.description) }
@@ -74,7 +76,7 @@ fun AddExpenseScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Nowy wydatek", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.add_expense_title), style = MaterialTheme.typography.headlineMedium)
 
             OutlinedTextField(
                 value = amountText,
@@ -82,8 +84,8 @@ fun AddExpenseScreen(
                     amountText = it
                     viewModel.clearError()
                 },
-                label = { Text("Kwota (zł)") },
-                placeholder = { Text("np. 45,90") },
+                label = { Text(stringResource(R.string.add_expense_amount)) },
+                placeholder = { Text(stringResource(R.string.add_expense_amount_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
@@ -91,21 +93,22 @@ fun AddExpenseScreen(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Opis (opcjonalnie)") },
+                label = { Text(stringResource(R.string.add_expense_description)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SectionTitle("Kategoria")
+            SectionTitle(stringResource(R.string.add_expense_category))
+            val categoryLabels = ExpenseCategory.entries.associateWith { stringResource(it.labelRes) }
             ChipSelector(
                 options = ExpenseCategory.entries,
                 selected = category,
-                label = { "${it.icon} ${it.label}" },
+                label = { "${it.icon} ${categoryLabels.getValue(it)}" },
                 onSelect = { category = it },
             )
 
-            SectionTitle("Kto zapłacił")
+            SectionTitle(stringResource(R.string.add_expense_paid_by))
             ChipSelector(
                 options = memberIds,
                 selected = paidBy,
@@ -122,21 +125,29 @@ fun AddExpenseScreen(
             )
 
             viewModel.errorMessage?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(message), color = MaterialTheme.colorScheme.error)
             }
 
             Button(
                 onClick = {
-                    viewModel.save(flatId, memberIds, amountText, description, category, paidBy, participants)
-                        ?.let(onSaved)
+                    viewModel.save(
+                        flatId = flatId,
+                        memberIds = memberIds,
+                        amountText = amountText,
+                        description = description,
+                        category = category,
+                        paidBy = paidBy,
+                        participants = participants,
+                        defaultDescription = categoryLabels.getValue(category),
+                    )?.let(onSaved)
                 },
                 enabled = !viewModel.isSaved,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Zapisz wydatek")
+                Text(stringResource(R.string.add_expense_save))
             }
             TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Anuluj")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     }

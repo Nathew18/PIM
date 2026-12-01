@@ -15,8 +15,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.Money
 
 @Composable
@@ -50,10 +52,10 @@ fun ParticipantsSection(
     onChange: (List<String>) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("Podziel między", Modifier.weight(1f))
+        SectionTitle(stringResource(R.string.add_expense_split_between), Modifier.weight(1f))
         val everyone = participants.size == memberIds.size
         TextButton(onClick = { onChange(if (everyone) emptyList() else memberIds) }) {
-            Text(if (everyone) "Odznacz" else "Wszyscy")
+            Text(stringResource(if (everyone) R.string.add_expense_select_none else R.string.add_expense_select_all))
         }
     }
     memberIds.forEach { uid ->

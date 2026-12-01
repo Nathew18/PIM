@@ -71,7 +71,7 @@ class AddExpenseActivity : ComponentActivity() {
                 .putExtra(EXTRA_MEMBER_IDS, flat.memberIds.toTypedArray())
                 .putExtra(
                     EXTRA_MEMBER_NAMES,
-                    flat.memberIds.map { flat.memberNames[it] ?: "Współlokator" }.toTypedArray(),
+                    flat.memberIds.map { flat.memberNames[it].orEmpty() }.toTypedArray(),
                 )
                 .putExtra(EXTRA_DESCRIPTION, input.draft.description)
                 .putExtra(EXTRA_CATEGORY, input.draft.category.name)

@@ -1,10 +1,12 @@
 package com.pim.wspolnemieszkanie.ui.shopping
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirestoreShoppingRepository
@@ -29,11 +31,11 @@ class ShoppingViewModel(
         private set
     var isLoading by mutableStateOf(true)
         private set
-    var errorMessage by mutableStateOf<String?>(null)
+    var errorMessage by mutableStateOf<Int?>(null)
         private set
 
     // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
-    var loadError by mutableStateOf<String?>(null)
+    var loadError by mutableStateOf<Int?>(null)
         private set
 
     val currentUserId: String get() = auth.currentUserId.orEmpty()
@@ -51,7 +53,7 @@ class ShoppingViewModel(
             repository.observeItems(flat.id)
                 .catch {
                     isLoading = false
-                    loadError = "Nie udało się wczytać listy zakupów"
+                    loadError = R.string.shopping_error_load
                 }
                 .collect { list ->
                     // Niekupione na górze, kupione na dole
@@ -80,16 +82,16 @@ class ShoppingViewModel(
         val quantity = quantityText.trim().toIntOrNull()
 
         if (trimmed.isEmpty()) {
-            errorMessage = "Podaj nazwę produktu"
+            errorMessage = R.string.shopping_error_missing_name
             return false
         }
         if (quantity == null || quantity <= 0) {
-            errorMessage = "Podaj poprawną ilość"
+            errorMessage = R.string.shopping_error_quantity
             return false
         }
 
         errorMessage = null
-        write("Nie udało się dodać produktu") {
+        write(R.string.shopping_error_add) {
             repository.addItem(currentFlatId, trimmed, quantity, currentUserId)
         }
         return true
@@ -97,14 +99,14 @@ class ShoppingViewModel(
 
     fun toggleBought(item: ShoppingItem) {
         val currentFlatId = flatId ?: return
-        write("Nie udało się zaktualizować produktu") {
+        write(R.string.shopping_error_update) {
             repository.setBought(currentFlatId, item.id, !item.bought)
         }
     }
 
     fun deleteItem(item: ShoppingItem) {
         val currentFlatId = flatId ?: return
-        write("Nie udało się usunąć produktu") {
+        write(R.string.shopping_error_delete) {
             repository.deleteItem(currentFlatId, item.id)
         }
     }
@@ -113,7 +115,7 @@ class ShoppingViewModel(
         errorMessage = null
     }
 
-    private fun write(errorText: String, action: suspend () -> OperationResult) {
+    private fun write(@StringRes errorText: Int, action: suspend () -> OperationResult) {
         viewModelScope.launch {
             when (action()) {
                 is OperationResult.Success -> Unit

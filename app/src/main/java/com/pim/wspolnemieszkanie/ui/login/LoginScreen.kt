@@ -26,9 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.pim.wspolnemieszkanie.R
 
 @Composable
 fun LoginScreen(viewModel: AuthViewModel) {
@@ -50,9 +52,9 @@ fun LoginScreen(viewModel: AuthViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("🏠 Wspólne mieszkanie", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineMedium)
             Text(
-                if (isRegisterMode) "Załóż konto" else "Zaloguj się",
+                stringResource(if (isRegisterMode) R.string.login_mode_register else R.string.login_mode_login),
                 style = MaterialTheme.typography.titleMedium,
             )
 
@@ -60,7 +62,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Imię") },
+                    label = { Text(stringResource(R.string.login_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -68,7 +70,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("E-mail") },
+                label = { Text(stringResource(R.string.login_email)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
@@ -76,7 +78,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Hasło") },
+                label = { Text(stringResource(R.string.login_password)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -86,7 +88,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                 OutlinedTextField(
                     value = repeatedPassword,
                     onValueChange = { repeatedPassword = it },
-                    label = { Text("Powtórz hasło") },
+                    label = { Text(stringResource(R.string.login_repeat_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -95,7 +97,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
             }
 
             viewModel.errorMessage?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(message), color = MaterialTheme.colorScheme.error)
             }
 
             Button(
@@ -112,7 +114,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                 if (viewModel.isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(if (isRegisterMode) "Zarejestruj się" else "Zaloguj się")
+                    Text(stringResource(if (isRegisterMode) R.string.login_action_register else R.string.login_action_login))
                 }
             }
             TextButton(
@@ -122,7 +124,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                 },
                 enabled = !viewModel.isLoading,
             ) {
-                Text(if (isRegisterMode) "Masz już konto? Zaloguj się" else "Nie masz konta? Zarejestruj się")
+                Text(stringResource(if (isRegisterMode) R.string.login_switch_to_login else R.string.login_switch_to_register))
             }
         }
     }

@@ -1,10 +1,12 @@
 package com.pim.wspolnemieszkanie.ui.login
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.AuthError
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
@@ -19,7 +21,7 @@ class AuthViewModel(
         private set
     var isLoading by mutableStateOf(false)
         private set
-    var errorMessage by mutableStateOf<String?>(null)
+    var errorMessage by mutableStateOf<Int?>(null)
         private set
 
     // Konto istnieje już przed zapisaniem imienia, a do tego czasu nie wpuszczamy dalej,
@@ -36,7 +38,7 @@ class AuthViewModel(
 
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isEmpty()) {
-            errorMessage = "Podaj e-mail i hasło"
+            errorMessage = R.string.login_error_missing_credentials
             return
         }
         signIn { repository.login(email.trim(), password) }
@@ -44,15 +46,15 @@ class AuthViewModel(
 
     fun register(name: String, email: String, password: String, repeatedPassword: String) {
         if (name.isBlank()) {
-            errorMessage = "Podaj imię"
+            errorMessage = R.string.login_error_missing_name
             return
         }
         if (email.isBlank() || password.isEmpty()) {
-            errorMessage = "Podaj e-mail i hasło"
+            errorMessage = R.string.login_error_missing_credentials
             return
         }
         if (password != repeatedPassword) {
-            errorMessage = "Hasła nie są takie same"
+            errorMessage = R.string.login_error_passwords_differ
             return
         }
         isRegistering = true
@@ -78,12 +80,13 @@ class AuthViewModel(
         }
     }
 
-    private fun message(error: AuthError): String = when (error) {
-        AuthError.WEAK_PASSWORD -> "Hasło musi mieć co najmniej 6 znaków"
-        AuthError.INVALID_CREDENTIALS -> "Nieprawidłowy e-mail lub hasło"
-        AuthError.EMAIL_TAKEN -> "Konto z tym adresem już istnieje"
-        AuthError.NO_NETWORK -> "Brak połączenia z internetem"
-        AuthError.TOO_MANY_REQUESTS -> "Zbyt wiele prób, spróbuj ponownie później"
-        AuthError.UNKNOWN -> "Coś poszło nie tak, spróbuj ponownie"
+    @StringRes
+    private fun message(error: AuthError): Int = when (error) {
+        AuthError.WEAK_PASSWORD -> R.string.login_error_weak_password
+        AuthError.INVALID_CREDENTIALS -> R.string.login_error_invalid_credentials
+        AuthError.EMAIL_TAKEN -> R.string.login_error_email_taken
+        AuthError.NO_NETWORK -> R.string.login_error_no_network
+        AuthError.TOO_MANY_REQUESTS -> R.string.login_error_too_many_requests
+        AuthError.UNKNOWN -> R.string.login_error_unknown
     }
 }

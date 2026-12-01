@@ -1,5 +1,6 @@
 package com.pim.wspolnemieszkanie.ui.flat
 
+import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.data.repository.JoinFlatResult
 import com.pim.wspolnemieszkanie.fakes.FakeAuthRepository
 import com.pim.wspolnemieszkanie.fakes.FakeFlatRepository
@@ -73,7 +74,7 @@ class FlatViewModelTest {
         viewModel.joinFlat("abcdef")
 
         // then
-        assertEquals("Nie ma mieszkania z tym kodem", viewModel.errorMessage)
+        assertEquals(R.string.flat_error_code_not_found, viewModel.errorMessage)
         assertFalse(viewModel.isSaving)
     }
 
@@ -101,7 +102,7 @@ class FlatViewModelTest {
 
         // then
         assertTrue(repository.joinedCodes.isEmpty())
-        assertEquals("Nieprawidłowy kod zaproszenia", viewModel.errorMessage)
+        assertEquals(R.string.flat_error_invalid_code, viewModel.errorMessage)
     }
 
     @Test
