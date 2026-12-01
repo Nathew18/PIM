@@ -24,16 +24,24 @@ Do sprawdzenia aplikacji jest przygotowane mieszkanie testowe. Załóż konto, p
 ## Struktura kodu
 ```
 app/src/main/java/com/pim/wspolnemieszkanie/
-├── LoginActivity.kt       # punkt startowy: logowanie i rejestracja
-├── MainActivity.kt        # aplikacja po zalogowaniu (zakładki)
-├── AddExpenseActivity.kt  # formularz nowego wydatku, zwraca wynik do MainActivity
-├── ui/
-│   ├── MainScreen.kt      # Scaffold + dolny pasek zakładek
-│   ├── screens/           # ekrany: Logowanie, Wydatki, Zakupy, Obowiązki, Mieszkanie
+├── ui/                    # warstwa UI: ekrany, komponenty i ViewModele, pogrupowane według funkcji
+│   ├── login/             # LoginActivity (punkt startowy), logowanie i rejestracja
+│   ├── main/              # MainActivity i dolny pasek zakładek
+│   ├── expenses/          # wydatki i saldo, components/ z kartami, wierszami i dialogami
+│   ├── addexpense/        # AddExpenseActivity, formularz nowego wydatku
+│   ├── shopping/          # lista zakupów
+│   ├── flat/              # tworzenie, dołączanie i szczegóły mieszkania
+│   ├── chores/            # obowiązki
+│   ├── components/        # komponenty wspólne dla wielu ekranów
 │   └── theme/             # kolory i typografia (Material 3)
-├── data/                  # modele i repozytoria (Firebase)
-└── viewmodel/             # ViewModele (MVVM)
+├── domain/                # logika biznesowa bez Androida i Firebase (saldo, kwoty, kody)
+│   └── model/             # modele domenowe
+└── data/
+    ├── remote/            # DTO odczytywane z Firestore
+    └── repository/        # interfejsy repozytoriów i implementacje na Firebase (korutyny + Flow)
 ```
+
+Teksty widoczne dla użytkownika są w `res/values/strings.xml`. Testy jednostkowe (`app/src/test`) mają nazwy w konwencji `should…_when…` i sekcje given/when/then. ViewModele testujemy na fałszywych repozytoriach z pakietu `fakes`.
 
 ## Zespół
 | Osoba | Zakres |
