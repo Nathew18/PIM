@@ -4,19 +4,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ListenerRegistration
+import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.data.repository.AuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirestoreShoppingRepository
+import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.data.repository.ShoppingRepository
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.ShoppingItem
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
-class ShoppingViewModel : ViewModel() {
-
-    private val auth = FirebaseAuth.getInstance()
-    private val repository = ShoppingRepository()
+class ShoppingViewModel(
+    private val repository: ShoppingRepository = FirestoreShoppingRepository(),
+    private val auth: AuthRepository = FirebaseAuthRepository(),
+) : ViewModel() {
 
     private var flatId: String? = null
-    private var listener: ListenerRegistration? = null
+    private var itemsJob: Job? = null
 
     var items by mutableStateOf<List<ShoppingItem>>(emptyList())
         private set
@@ -25,33 +31,33 @@ class ShoppingViewModel : ViewModel() {
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
-    val currentUserId: String get() = auth.currentUser?.uid.orEmpty()
+    val currentUserId: String get() = auth.currentUserId.orEmpty()
 
     fun bind(flat: Flat) {
         if (flat.id == flatId) return
         flatId = flat.id
-        listener?.remove()
+        itemsJob?.cancel()
         items = emptyList()
         isLoading = true
         errorMessage = null
 
-        listener = repository.observeItems(
-            flatId = flat.id,
-            onChange = { list ->
-                // Niekupione na górze, kupione na dole
-                items = list.sortedBy { it.bought }
-                isLoading = false
-            },
-            onError = {
-                isLoading = false
-                errorMessage = "Nie udało się wczytać listy zakupów"
-            },
-        )
+        itemsJob = viewModelScope.launch {
+            repository.observeItems(flat.id)
+                .catch {
+                    isLoading = false
+                    errorMessage = "Nie udało się wczytać listy zakupów"
+                }
+                .collect { list ->
+                    // Niekupione na górze, kupione na dole
+                    items = list.sortedBy { it.bought }
+                    isLoading = false
+                }
+        }
     }
 
     fun unbind() {
-        listener?.remove()
-        listener = null
+        itemsJob?.cancel()
+        itemsJob = null
         flatId = null
         items = emptyList()
     }
@@ -71,23 +77,23 @@ class ShoppingViewModel : ViewModel() {
         }
 
         errorMessage = null
-        repository.addItem(currentFlatId, trimmed, quantity, currentUserId) {
-            errorMessage = "Nie udało się dodać produktu"
+        write("Nie udało się dodać produktu") {
+            repository.addItem(currentFlatId, trimmed, quantity, currentUserId)
         }
         return true
     }
 
     fun toggleBought(item: ShoppingItem) {
         val currentFlatId = flatId ?: return
-        repository.toggleBought(currentFlatId, item.id, !item.bought) {
-            errorMessage = "Nie udało się zaktualizować produktu"
+        write("Nie udało się zaktualizować produktu") {
+            repository.setBought(currentFlatId, item.id, !item.bought)
         }
     }
 
     fun deleteItem(item: ShoppingItem) {
         val currentFlatId = flatId ?: return
-        repository.deleteItem(currentFlatId, item.id) {
-            errorMessage = "Nie udało się usunąć produktu"
+        write("Nie udało się usunąć produktu") {
+            repository.deleteItem(currentFlatId, item.id)
         }
     }
 
@@ -95,7 +101,12 @@ class ShoppingViewModel : ViewModel() {
         errorMessage = null
     }
 
-    override fun onCleared() {
-        listener?.remove()
+    private fun write(errorText: String, action: suspend () -> OperationResult) {
+        viewModelScope.launch {
+            when (action()) {
+                is OperationResult.Success -> Unit
+                is OperationResult.Error -> errorMessage = errorText
+            }
+        }
     }
 }

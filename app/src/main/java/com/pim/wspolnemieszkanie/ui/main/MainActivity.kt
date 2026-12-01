@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.google.firebase.auth.FirebaseAuth
+import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
 import com.pim.wspolnemieszkanie.ui.expenses.ExpensesViewModel
 import com.pim.wspolnemieszkanie.ui.flat.FlatViewModel
 import com.pim.wspolnemieszkanie.ui.login.LoginActivity
@@ -17,24 +17,24 @@ class MainActivity : ComponentActivity() {
     private val flatViewModel: FlatViewModel by viewModels()
     private val expensesViewModel: ExpensesViewModel by viewModels()
     private val shoppingViewModel: ShoppingViewModel by viewModels()
-
+    private val authRepository = FirebaseAuthRepository()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (FirebaseAuth.getInstance().currentUser == null) {
+        if (authRepository.currentUserId == null) {
             openLogin()
             return
         }
         enableEdgeToEdge()
         setContent {
             WspolneMieszkanieTheme {
-                MainScreen(flatViewModel, expensesViewModel, shoppingViewModel = shoppingViewModel,onLogout = ::logout)
+                MainScreen(flatViewModel, expensesViewModel, shoppingViewModel, onLogout = ::logout)
             }
         }
     }
 
     private fun logout() {
-        FirebaseAuth.getInstance().signOut()
+        authRepository.logout()
         openLogin()
     }
 

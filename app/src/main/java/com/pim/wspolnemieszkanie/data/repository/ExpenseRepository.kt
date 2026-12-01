@@ -2,17 +2,31 @@ package com.pim.wspolnemieszkanie.data.repository
 
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.snapshots
 import com.pim.wspolnemieszkanie.data.remote.ExpenseDto
 import com.pim.wspolnemieszkanie.data.remote.SettlementDto
+import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
-import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
+import com.pim.wspolnemieszkanie.domain.model.NewExpense
 import com.pim.wspolnemieszkanie.domain.model.Settlement
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
-class ExpenseRepository {
+// Zapisy kończą się dopiero po potwierdzeniu z serwera, ale Firestore od razu (także offline)
+// pokazuje zmianę w obserwowanych listach, więc nie trzeba na nie czekać, żeby odświeżyć UI.
+interface ExpenseRepository {
+    fun observeExpenses(flatId: String): Flow<List<Expense>>
+    fun observeSettlements(flatId: String): Flow<List<Settlement>>
+    suspend fun addExpense(flatId: String, expense: NewExpense): OperationResult
+    suspend fun deleteExpense(flatId: String, expenseId: String): OperationResult
+    suspend fun addSettlement(flatId: String, debt: Debt, createdBy: String): OperationResult
+}
 
-    private val db = FirebaseFirestore.getInstance()
+class FirestoreExpenseRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
+) : ExpenseRepository {
 
     private fun expenses(flatId: String) =
         db.collection("flats").document(flatId).collection("expenses")
@@ -20,84 +34,54 @@ class ExpenseRepository {
     private fun settlements(flatId: String) =
         db.collection("flats").document(flatId).collection("settlements")
 
-    fun observeExpenses(
-        flatId: String,
-        onChange: (List<Expense>) -> Unit,
-        onError: () -> Unit,
-    ): ListenerRegistration =
+    override fun observeExpenses(flatId: String): Flow<List<Expense>> =
         expenses(flatId)
             .orderBy("date", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) {
-                    onError()
-                    return@addSnapshotListener
-                }
-                onChange(snapshot.documents.mapNotNull { doc ->
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
                     doc.toObject(ExpenseDto::class.java)?.toDomain(doc.id)
-                })
+                }
             }
 
-    fun observeSettlements(
-        flatId: String,
-        onChange: (List<Settlement>) -> Unit,
-        onError: () -> Unit,
-    ): ListenerRegistration =
+    override fun observeSettlements(flatId: String): Flow<List<Settlement>> =
         settlements(flatId)
             .orderBy("date", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) {
-                    onError()
-                    return@addSnapshotListener
-                }
-                onChange(snapshot.documents.mapNotNull { doc ->
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
                     doc.toObject(SettlementDto::class.java)?.toDomain(doc.id)
-                })
+                }
             }
 
-    // Firestore od razu pokazuje wydatek w listenerze (także offline), onError tylko przy odrzuceniu.
-    fun addExpense(
-        flatId: String,
-        amount: Long,
-        description: String,
-        category: ExpenseCategory,
-        paidBy: String,
-        shares: Map<String, Long>,
-        createdBy: String,
-        onError: () -> Unit = {},
-    ) {
-        expenses(flatId).add(
-            hashMapOf(
-                "amount" to amount,
-                "description" to description,
-                "category" to category.name,
-                "paidBy" to paidBy,
-                "shares" to shares,
-                "date" to Timestamp.now(),
-                "createdBy" to createdBy,
-            ),
-        ).addOnFailureListener { onError() }
-    }
+    override suspend fun addExpense(flatId: String, expense: NewExpense): OperationResult =
+        runOperation {
+            expenses(flatId).add(
+                hashMapOf(
+                    "amount" to expense.amount,
+                    "description" to expense.description,
+                    "category" to expense.category.name,
+                    "paidBy" to expense.paidBy,
+                    "shares" to expense.shares,
+                    "date" to Timestamp.now(),
+                    "createdBy" to expense.createdBy,
+                ),
+            ).await()
+        }
 
-    fun deleteExpense(flatId: String, expenseId: String, onError: () -> Unit) {
-        expenses(flatId).document(expenseId).delete().addOnFailureListener { onError() }
-    }
+    override suspend fun deleteExpense(flatId: String, expenseId: String): OperationResult =
+        runOperation { expenses(flatId).document(expenseId).delete().await() }
 
-    fun addSettlement(
-        flatId: String,
-        from: String,
-        to: String,
-        amount: Long,
-        createdBy: String,
-        onError: () -> Unit,
-    ) {
-        settlements(flatId).add(
-            hashMapOf(
-                "from" to from,
-                "to" to to,
-                "amount" to amount,
-                "date" to Timestamp.now(),
-                "createdBy" to createdBy,
-            ),
-        ).addOnFailureListener { onError() }
-    }
+    override suspend fun addSettlement(flatId: String, debt: Debt, createdBy: String): OperationResult =
+        runOperation {
+            settlements(flatId).add(
+                hashMapOf(
+                    "from" to debt.from,
+                    "to" to debt.to,
+                    "amount" to debt.amount,
+                    "date" to Timestamp.now(),
+                    "createdBy" to createdBy,
+                ),
+            ).await()
+        }
 }

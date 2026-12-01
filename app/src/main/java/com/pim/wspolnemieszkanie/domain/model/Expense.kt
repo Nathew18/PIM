@@ -26,6 +26,15 @@ data class Expense(
     val createdBy: String = "",
 )
 
+data class NewExpense(
+    val amount: Long,
+    val description: String,
+    val category: ExpenseCategory,
+    val paidBy: String,
+    val shares: Map<String, Long>,
+    val createdBy: String,
+)
+
 // Spłata długu: from oddał to kwotę amount.
 data class Settlement(
     val id: String = "",

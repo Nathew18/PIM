@@ -3,35 +3,59 @@ package com.pim.wspolnemieszkanie.data.repository
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.snapshots
 import com.pim.wspolnemieszkanie.data.remote.FlatDto
 import com.pim.wspolnemieszkanie.domain.generateInviteCode
 import com.pim.wspolnemieszkanie.domain.model.Flat
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
-class FlatRepository {
+sealed interface JoinFlatResult {
+    data object Success : JoinFlatResult
+    data object CodeNotFound : JoinFlatResult
+    data class Error(val exception: Throwable) : JoinFlatResult
+}
 
-    private val db = FirebaseFirestore.getInstance()
+interface FlatRepository {
+    // Rzuca wyjątek, gdy nie da się wczytać danych.
+    fun observeUserFlat(userId: String): Flow<Flat?>
+    suspend fun createFlat(name: String, userId: String, userName: String): OperationResult
+    suspend fun joinFlat(code: String, userId: String, userName: String): JoinFlatResult
+    suspend fun leaveFlat(flat: Flat, userId: String): OperationResult
+}
 
-    fun createFlat(
-        name: String,
-        userId: String,
-        userName: String,
-        onSuccess: () -> Unit,
-        onError: () -> Unit,
-        attemptsLeft: Int = 5,
-    ) {
-        if (attemptsLeft == 0) {
-            onError()
-            return
+class FirestoreFlatRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
+) : FlatRepository {
+
+    override fun observeUserFlat(userId: String): Flow<Flat?> =
+        db.collection("flats")
+            .whereArrayContains("memberIds", userId)
+            .limit(1)
+            .snapshots()
+            .map { snapshot ->
+                val document = snapshot.documents.firstOrNull()
+                document?.toObject(FlatDto::class.java)?.toDomain(document.id)
+            }
+
+    override suspend fun createFlat(name: String, userId: String, userName: String): OperationResult =
+        runOperation {
+            repeat(CODE_ATTEMPTS) {
+                if (tryCreateFlat(name, userId, userName)) return@runOperation
+            }
+            error("Nie udało się wylosować wolnego kodu zaproszenia")
         }
 
+    // Transakcja gwarantuje, że dwa mieszkania nie dostaną tego samego kodu.
+    // Osobna kolekcja kodów pozwala znaleźć mieszkanie osobie, która jeszcze do niego nie należy.
+    private suspend fun tryCreateFlat(name: String, userId: String, userName: String): Boolean {
         val code = generateInviteCode()
         val codeRef = db.collection("inviteCodes").document(code)
         val flatRef = db.collection("flats").document()
 
-        // Transakcja gwarantuje, że dwa mieszkania nie dostaną tego samego kodu.
-        // Osobna kolekcja kodów pozwala znaleźć mieszkanie osobie, która jeszcze do niego nie należy.
-        db.runTransaction { transaction ->
+        return db.runTransaction { transaction ->
             if (transaction.get(codeRef).exists()) {
                 return@runTransaction false
             }
@@ -47,32 +71,15 @@ class FlatRepository {
             )
             transaction.set(codeRef, hashMapOf("flatId" to flatRef.id))
             true
-        }.addOnSuccessListener { created ->
-            if (created) {
-                onSuccess()
-            } else {
-                createFlat(name, userId, userName, onSuccess, onError, attemptsLeft - 1)
-            }
-        }.addOnFailureListener {
-            onError()
-        }
+        }.await()
     }
 
-    fun joinFlat(
-        code: String,
-        userId: String,
-        userName: String,
-        onSuccess: () -> Unit,
-        onCodeNotFound: () -> Unit,
-        onError: () -> Unit,
-    ) {
-        db.collection("inviteCodes").document(code).get()
-            .addOnSuccessListener { codeDocument ->
-                val flatId = codeDocument.getString("flatId")
-                if (flatId == null) {
-                    onCodeNotFound()
-                    return@addOnSuccessListener
-                }
+    override suspend fun joinFlat(code: String, userId: String, userName: String): JoinFlatResult =
+        try {
+            val flatId = db.collection("inviteCodes").document(code).get().await().getString("flatId")
+            if (flatId == null) {
+                JoinFlatResult.CodeNotFound
+            } else {
                 db.collection("flats").document(flatId)
                     .update(
                         mapOf(
@@ -80,54 +87,53 @@ class FlatRepository {
                             "memberNames.$userId" to userName,
                         ),
                     )
-                    .addOnSuccessListener { onSuccess() }
-                    .addOnFailureListener { onError() }
+                    .await()
+                JoinFlatResult.Success
             }
-            .addOnFailureListener { onError() }
-    }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            JoinFlatResult.Error(e)
+        }
 
-    fun leaveFlat(
-        flat: Flat,
-        userId: String,
-        onSuccess: () -> Unit,
-        onError: () -> Unit,
-    ) {
+    override suspend fun leaveFlat(flat: Flat, userId: String): OperationResult {
         val flatRef = db.collection("flats").document(flat.id)
         val codeRef = db.collection("inviteCodes").document(flat.inviteCode)
 
         // W transakcji czytamy aktualną listę, bo ktoś mógł w tym czasie dołączyć albo wyjść.
-        db.runTransaction { transaction ->
-            val current = transaction.get(flatRef).toObject(FlatDto::class.java)
-                ?: return@runTransaction false
-            val remaining = current.memberIds - userId
+        var flatDeleted = false
+        val result = runOperation {
+            flatDeleted = db.runTransaction { transaction ->
+                val current = transaction.get(flatRef).toObject(FlatDto::class.java)
+                    ?: return@runTransaction false
+                val remaining = current.memberIds - userId
 
-            if (remaining.isEmpty()) {
-                transaction.delete(flatRef)
-                transaction.delete(codeRef)
-                true
-            } else {
-                val newOwnerId =
-                    if (current.ownerId == userId) remaining.first() else current.ownerId
-                transaction.update(
-                    flatRef,
-                    mapOf(
-                        "memberIds" to remaining,
-                        "memberNames.$userId" to FieldValue.delete(),
-                        "ownerId" to newOwnerId,
-                    ),
-                )
-                false
-            }
-        }.addOnSuccessListener { flatDeleted ->
-            if (flatDeleted) deleteFlatData(flatRef.id)
-            onSuccess()
-        }.addOnFailureListener {
-            onError()
+                if (remaining.isEmpty()) {
+                    transaction.delete(flatRef)
+                    transaction.delete(codeRef)
+                    true
+                } else {
+                    val newOwnerId =
+                        if (current.ownerId == userId) remaining.first() else current.ownerId
+                    transaction.update(
+                        flatRef,
+                        mapOf(
+                            "memberIds" to remaining,
+                            "memberNames.$userId" to FieldValue.delete(),
+                            "ownerId" to newOwnerId,
+                        ),
+                    )
+                    false
+                }
+            }.await()
         }
+        // Wyjście już się udało, więc błąd sprzątania nie powinien go cofać w oczach użytkownika.
+        if (flatDeleted) runOperation { deleteFlatData(flat.id) }
+        return result
     }
 
     // Firestore nie usuwa podkolekcji razem z dokumentem, więc bez tego wydatki i zakupy zostałyby na zawsze.
-    private fun deleteFlatData(flatId: String) {
+    private suspend fun deleteFlatData(flatId: String) {
         val flatRef = db.collection("flats").document(flatId)
         listOf("expenses", "settlements", "shopping").forEach { name ->
             deleteCollection(flatRef.collection(name))
@@ -135,35 +141,19 @@ class FlatRepository {
     }
 
     // Batch mieści do 500 operacji, więc większe kolekcje usuwamy partiami.
-    private fun deleteCollection(collection: CollectionReference) {
-        collection.limit(DELETE_BATCH_SIZE).get().addOnSuccessListener { snapshot ->
-            if (snapshot.isEmpty) return@addOnSuccessListener
+    private suspend fun deleteCollection(collection: CollectionReference) {
+        while (true) {
+            val snapshot = collection.limit(DELETE_BATCH_SIZE).get().await()
+            if (snapshot.isEmpty) return
             val batch = db.batch()
             snapshot.documents.forEach { batch.delete(it.reference) }
-            batch.commit().addOnSuccessListener {
-                if (snapshot.size() >= DELETE_BATCH_SIZE) deleteCollection(collection)
-            }
+            batch.commit().await()
+            if (snapshot.size() < DELETE_BATCH_SIZE) return
         }
     }
 
-    fun observeUserFlat(
-        userId: String,
-        onChange: (Flat?) -> Unit,
-        onError: () -> Unit,
-    ): ListenerRegistration =
-        db.collection("flats")
-            .whereArrayContains("memberIds", userId)
-            .limit(1)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) {
-                    onError()
-                    return@addSnapshotListener
-                }
-                val document = snapshot.documents.firstOrNull()
-                onChange(document?.toObject(FlatDto::class.java)?.toDomain(document.id))
-            }
-
     private companion object {
+        const val CODE_ATTEMPTS = 5
         const val DELETE_BATCH_SIZE = 400L
     }
 }

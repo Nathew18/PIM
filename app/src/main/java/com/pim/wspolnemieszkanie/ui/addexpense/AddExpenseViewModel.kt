@@ -4,16 +4,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.google.firebase.auth.FirebaseAuth
+import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.ExpenseRepository
+import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirestoreExpenseRepository
 import com.pim.wspolnemieszkanie.domain.BalanceCalculator
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
+import com.pim.wspolnemieszkanie.domain.model.NewExpense
 import com.pim.wspolnemieszkanie.ui.expenses.label
+import kotlinx.coroutines.launch
 
-class AddExpenseViewModel : ViewModel() {
-
-    private val repository = ExpenseRepository()
+class AddExpenseViewModel(
+    private val repository: ExpenseRepository = FirestoreExpenseRepository(),
+    private val auth: AuthRepository = FirebaseAuthRepository(),
+) : ViewModel() {
 
     var errorMessage by mutableStateOf<String?>(null)
         private set
@@ -23,7 +29,7 @@ class AddExpenseViewModel : ViewModel() {
         private set
 
     val currentUserId: String
-        get() = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        get() = auth.currentUserId.orEmpty()
 
     fun clearError() {
         errorMessage = null
@@ -53,9 +59,7 @@ class AddExpenseViewModel : ViewModel() {
         // Kolejność jak w mieszkaniu, żeby reszta groszy trafiała zawsze do tych samych osób.
         val ordered = participants.sortedBy { memberIds.indexOf(it) }
         val finalDescription = description.trim().ifBlank { category.label }
-        // Nie czekamy na serwer: Firestore pokazuje wydatek od razu, także offline.
-        repository.addExpense(
-            flatId = flatId,
+        val expense = NewExpense(
             amount = amount,
             description = finalDescription,
             category = category,
@@ -63,6 +67,9 @@ class AddExpenseViewModel : ViewModel() {
             shares = BalanceCalculator.splitEqually(amount, ordered),
             createdBy = currentUserId,
         )
+        // Nie czekamy na serwer: Firestore pokazuje wydatek od razu, także offline. Zamknięcie ekranu
+        // anuluje tylko czekanie na wynik, a sam zapis Firestore i tak dokończy w tle.
+        viewModelScope.launch { repository.addExpense(flatId, expense) }
         isSaved = true
         return AddedExpense(finalDescription, amount)
     }

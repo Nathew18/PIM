@@ -5,9 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ListenerRegistration
+import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.ExpenseRepository
+import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirestoreExpenseRepository
+import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.domain.BalanceCalculator
 import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
@@ -16,16 +19,19 @@ import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.Settlement
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
-class ExpensesViewModel : ViewModel() {
-
-    private val auth = FirebaseAuth.getInstance()
-    private val repository = ExpenseRepository()
+class ExpensesViewModel(
+    private val repository: ExpenseRepository = FirestoreExpenseRepository(),
+    private val auth: AuthRepository = FirebaseAuthRepository(),
+) : ViewModel() {
 
     private var flatId: String? = null
-    private var listeners: List<ListenerRegistration> = emptyList()
+    private var observeJob: Job? = null
 
-    // Blokuje drugą spłatę, zanim lokalny zapis wróci w listenerze i przeliczy długi.
+    // Blokuje drugą spłatę, zanim lokalny zapis wróci w obserwowanej liście i przeliczy długi.
     private var isSettling = false
 
     var expenses by mutableStateOf<List<Expense>>(emptyList())
@@ -44,7 +50,7 @@ class ExpensesViewModel : ViewModel() {
     var monthFilter by mutableStateOf<YearMonth?>(null)
     var categoryFilter by mutableStateOf<ExpenseCategory?>(null)
 
-    val currentUserId: String get() = auth.currentUser?.uid.orEmpty()
+    val currentUserId: String get() = auth.currentUserId.orEmpty()
 
     val balances by derivedStateOf { BalanceCalculator.netBalances(expenses, settlements) }
 
@@ -69,39 +75,39 @@ class ExpensesViewModel : ViewModel() {
         if (flat.id == flatId) return
 
         flatId = flat.id
-        listeners.forEach { it.remove() }
+        observeJob?.cancel()
         expenses = emptyList()
         settlements = emptyList()
         isSettling = false
         isLoading = true
         errorMessage = null
-        listeners = listOf(
-            repository.observeExpenses(
-                flat.id,
-                onChange = {
-                    expenses = it
-                    isLoading = false
-                },
-                onError = {
-                    isLoading = false
-                    errorMessage = "Nie udało się wczytać wydatków"
-                },
-            ),
-            repository.observeSettlements(
-                flat.id,
-                onChange = {
-                    settlements = it
-                    isSettling = false
-                },
-                onError = { errorMessage = "Nie udało się wczytać spłat" },
-            ),
-        )
+        observeJob = viewModelScope.launch {
+            launch {
+                repository.observeExpenses(flat.id)
+                    .catch {
+                        isLoading = false
+                        errorMessage = "Nie udało się wczytać wydatków"
+                    }
+                    .collect {
+                        expenses = it
+                        isLoading = false
+                    }
+            }
+            launch {
+                repository.observeSettlements(flat.id)
+                    .catch { errorMessage = "Nie udało się wczytać spłat" }
+                    .collect {
+                        settlements = it
+                        isSettling = false
+                    }
+            }
+        }
     }
 
     fun unbind() {
         isSettling = false
-        listeners.forEach { it.remove() }
-        listeners = emptyList()
+        observeJob?.cancel()
+        observeJob = null
         flatId = null
         expenses = emptyList()
         settlements = emptyList()
@@ -115,8 +121,11 @@ class ExpensesViewModel : ViewModel() {
 
     fun deleteExpense(expense: Expense) {
         val flatId = flatId ?: return
-        repository.deleteExpense(flatId, expense.id) {
-            errorMessage = "Nie udało się usunąć wydatku"
+        viewModelScope.launch {
+            when (repository.deleteExpense(flatId, expense.id)) {
+                is OperationResult.Success -> Unit
+                is OperationResult.Error -> errorMessage = "Nie udało się usunąć wydatku"
+            }
         }
     }
 
@@ -126,25 +135,20 @@ class ExpensesViewModel : ViewModel() {
         if (isSettling) return
         val current = debts.firstOrNull { it.from == debt.from && it.to == debt.to } ?: return
         isSettling = true
-        repository.addSettlement(
-            flatId = flatId,
-            from = debt.from,
-            to = debt.to,
-            amount = minOf(debt.amount, current.amount),
-            createdBy = currentUserId,
-            onError = {
-                isSettling = false
-                errorMessage = "Nie udało się zapisać spłaty"
-            },
-        )
+        val settled = debt.copy(amount = minOf(debt.amount, current.amount))
+        viewModelScope.launch {
+            when (repository.addSettlement(flatId, settled, currentUserId)) {
+                is OperationResult.Success -> Unit
+                is OperationResult.Error -> {
+                    isSettling = false
+                    errorMessage = "Nie udało się zapisać spłaty"
+                }
+            }
+        }
     }
 
     fun clearError() {
         errorMessage = null
-    }
-
-    override fun onCleared() {
-        listeners.forEach { it.remove() }
     }
 }
 

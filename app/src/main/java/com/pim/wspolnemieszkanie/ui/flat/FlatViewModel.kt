@@ -4,18 +4,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ListenerRegistration
+import androidx.lifecycle.viewModelScope
+import com.pim.wspolnemieszkanie.data.repository.AuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
+import com.pim.wspolnemieszkanie.data.repository.FirestoreFlatRepository
 import com.pim.wspolnemieszkanie.data.repository.FlatRepository
+import com.pim.wspolnemieszkanie.data.repository.JoinFlatResult
+import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.domain.isValidInviteCode
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.normalizeInviteCode
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
-class FlatViewModel : ViewModel() {
+class FlatViewModel(
+    private val repository: FlatRepository = FirestoreFlatRepository(),
+    private val auth: AuthRepository = FirebaseAuthRepository(),
+) : ViewModel() {
 
-    private val auth = FirebaseAuth.getInstance()
-    private val repository = FlatRepository()
-    private var flatListener: ListenerRegistration? = null
+    private var flatJob: Job? = null
 
     var flat by mutableStateOf<Flat?>(null)
         private set
@@ -27,16 +35,14 @@ class FlatViewModel : ViewModel() {
         private set
 
     val currentUserId: String?
-        get() = auth.currentUser?.uid
+        get() = auth.currentUserId
 
     // ViewModel żyje dłużej niż sesja, więc po zmianie konta trzeba wczytać mieszkanie od nowa.
     // Bez tego następny użytkownik zobaczyłby mieszkanie i kod poprzedniego.
-    private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-        observeFlat(firebaseAuth.currentUser?.uid)
-    }
-
     init {
-        auth.addAuthStateListener(authListener)
+        viewModelScope.launch {
+            auth.observeUserId().collect { observeFlat(it) }
+        }
     }
 
     fun createFlat(name: String) {
@@ -45,14 +51,13 @@ class FlatViewModel : ViewModel() {
             errorMessage = "Podaj nazwę mieszkania"
             return
         }
-        startSaving()
-        repository.createFlat(
-            name = name.trim(),
-            userId = userId,
-            userName = currentUserName(),
-            onSuccess = { isSaving = false },
-            onError = { showError("Nie udało się utworzyć mieszkania, sprawdź połączenie z internetem") },
-        )
+        save {
+            when (repository.createFlat(name.trim(), userId, currentUserName())) {
+                is OperationResult.Success -> isSaving = false
+                is OperationResult.Error ->
+                    showError("Nie udało się utworzyć mieszkania, sprawdź połączenie z internetem")
+            }
+        }
     }
 
     fun joinFlat(codeText: String) {
@@ -62,27 +67,25 @@ class FlatViewModel : ViewModel() {
             errorMessage = "Nieprawidłowy kod zaproszenia"
             return
         }
-        startSaving()
-        repository.joinFlat(
-            code = code,
-            userId = userId,
-            userName = currentUserName(),
-            onSuccess = { isSaving = false },
-            onCodeNotFound = { showError("Nie ma mieszkania z tym kodem") },
-            onError = { showError("Nie udało się dołączyć, sprawdź połączenie z internetem") },
-        )
+        save {
+            when (repository.joinFlat(code, userId, currentUserName())) {
+                is JoinFlatResult.Success -> isSaving = false
+                is JoinFlatResult.CodeNotFound -> showError("Nie ma mieszkania z tym kodem")
+                is JoinFlatResult.Error -> showError("Nie udało się dołączyć, sprawdź połączenie z internetem")
+            }
+        }
     }
 
     fun leaveFlat() {
         val userId = currentUserId ?: return
         val currentFlat = flat ?: return
-        startSaving()
-        repository.leaveFlat(
-            flat = currentFlat,
-            userId = userId,
-            onSuccess = { isSaving = false },
-            onError = { showError("Nie udało się opuścić mieszkania, sprawdź połączenie z internetem") },
-        )
+        save {
+            when (repository.leaveFlat(currentFlat, userId)) {
+                is OperationResult.Success -> isSaving = false
+                is OperationResult.Error ->
+                    showError("Nie udało się opuścić mieszkania, sprawdź połączenie z internetem")
+            }
+        }
     }
 
     fun clearError() {
@@ -93,14 +96,12 @@ class FlatViewModel : ViewModel() {
         errorMessage = "Nie udało się uruchomić skanera, wpisz kod ręcznie"
     }
 
-    private fun currentUserName(): String {
-        val user = auth.currentUser
-        return user?.displayName?.takeIf { it.isNotBlank() } ?: user?.email ?: "Współlokator"
-    }
+    private fun currentUserName(): String = auth.currentUserName ?: "Współlokator"
 
-    private fun startSaving() {
+    private fun save(action: suspend () -> Unit) {
         isSaving = true
         errorMessage = null
+        viewModelScope.launch { action() }
     }
 
     private fun showError(message: String) {
@@ -109,28 +110,23 @@ class FlatViewModel : ViewModel() {
     }
 
     private fun observeFlat(userId: String?) {
-        flatListener?.remove()
-        flatListener = null
+        flatJob?.cancel()
+        flatJob = null
         flat = null
         errorMessage = null
         isLoading = userId != null
         if (userId == null) return
 
-        flatListener = repository.observeUserFlat(
-            userId = userId,
-            onChange = { newFlat ->
-                flat = newFlat
-                isLoading = false
-            },
-            onError = {
-                isLoading = false
-                errorMessage = "Nie udało się wczytać mieszkania"
-            },
-        )
-    }
-
-    override fun onCleared() {
-        auth.removeAuthStateListener(authListener)
-        flatListener?.remove()
+        flatJob = viewModelScope.launch {
+            repository.observeUserFlat(userId)
+                .catch {
+                    isLoading = false
+                    errorMessage = "Nie udało się wczytać mieszkania"
+                }
+                .collect { newFlat ->
+                    flat = newFlat
+                    isLoading = false
+                }
+        }
     }
 }
