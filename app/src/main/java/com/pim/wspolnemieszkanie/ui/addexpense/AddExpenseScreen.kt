@@ -31,9 +31,9 @@ import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.BalanceCalculator
 import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
-import com.pim.wspolnemieszkanie.ui.addexpense.components.ChipSelector
 import com.pim.wspolnemieszkanie.ui.addexpense.components.ParticipantsSection
 import com.pim.wspolnemieszkanie.ui.addexpense.components.SectionTitle
+import com.pim.wspolnemieszkanie.ui.components.ChipSelector
 import com.pim.wspolnemieszkanie.ui.components.memberName
 import com.pim.wspolnemieszkanie.ui.expenses.icon
 import com.pim.wspolnemieszkanie.ui.expenses.labelRes

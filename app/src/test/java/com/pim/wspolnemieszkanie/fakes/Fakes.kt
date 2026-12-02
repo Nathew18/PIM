@@ -1,13 +1,18 @@
 package com.pim.wspolnemieszkanie.fakes
 
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
+import com.pim.wspolnemieszkanie.data.repository.ChoreRepository
 import com.pim.wspolnemieszkanie.data.repository.FlatRepository
 import com.pim.wspolnemieszkanie.data.repository.JoinFlatResult
 import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.data.repository.ShoppingRepository
 import com.pim.wspolnemieszkanie.data.repository.SignInResult
+import com.pim.wspolnemieszkanie.domain.model.Chore
+import com.pim.wspolnemieszkanie.domain.model.ChoreFrequency
 import com.pim.wspolnemieszkanie.domain.model.Flat
+import com.pim.wspolnemieszkanie.domain.model.NewChore
 import com.pim.wspolnemieszkanie.domain.model.ShoppingItem
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -79,4 +84,38 @@ fun testItem(id: String, bought: Boolean) = ShoppingItem(
     bought = bought,
     addedBy = "me",
     addedAt = null,
+)
+
+class FakeChoreRepository : ChoreRepository {
+    val chores = MutableStateFlow<List<Chore>>(emptyList())
+    var failObserving = false
+    var writeResult: OperationResult = OperationResult.Success
+    val added = mutableListOf<NewChore>()
+    val deletedIds = mutableListOf<String>()
+
+    override fun observeChores(flatId: String): Flow<List<Chore>> =
+        if (failObserving) flow { throw RuntimeException("offline") } else chores
+
+    override suspend fun addChore(flatId: String, chore: NewChore): OperationResult {
+        added += chore
+        return writeResult
+    }
+
+    override suspend fun deleteChore(flatId: String, choreId: String): OperationResult {
+        deletedIds += choreId
+        return writeResult
+    }
+}
+
+fun testChore(
+    id: String,
+    nextDue: LocalDate = LocalDate.of(2026, 12, 9),
+    addedBy: String = "me",
+) = Chore(
+    id = id,
+    name = "Odkurzanie",
+    frequency = ChoreFrequency.WEEKLY,
+    assignedTo = "me",
+    nextDue = nextDue,
+    addedBy = addedBy,
 )

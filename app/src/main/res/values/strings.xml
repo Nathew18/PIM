@@ -135,5 +135,17 @@
 
     <!-- Obowiązki -->
     <string name="chores_title">Obowiązki</string>
-    <string name="chores_description">Tu będzie grafik obowiązków</string>
+    <string name="chores_empty">Nie ma jeszcze obowiązków.</string>
+    <string name="chore_name">Co trzeba zrobić?</string>
+    <string name="chore_frequency">Jak często</string>
+    <string name="chore_frequency_daily">Codziennie</string>
+    <string name="chore_frequency_weekly">Co tydzień</string>
+    <string name="chore_frequency_monthly">Co miesiąc</string>
+    <string name="chore_assigned_to">Osoba odpowiedzialna</string>
+    <string name="chore_details">%1$s · %2$s</string>
+    <string name="chore_next_due">Termin: %1$s</string>
+    <string name="chores_error_load">Nie udało się wczytać obowiązków</string>
+    <string name="chores_error_missing_name">Podaj nazwę obowiązku</string>
+    <string name="chores_error_add">Nie udało się dodać obowiązku</string>
+    <string name="chores_error_delete">Nie udało się usunąć obowiązku</string>
 </resources>

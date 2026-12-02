@@ -1,11 +1,15 @@
 package com.pim.wspolnemieszkanie.data.remote
 
 import com.google.firebase.Timestamp
+import com.pim.wspolnemieszkanie.domain.model.Chore
+import com.pim.wspolnemieszkanie.domain.model.ChoreFrequency
 import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.Settlement
 import com.pim.wspolnemieszkanie.domain.model.ShoppingItem
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 // Firestore odtwarza obiekty przez pusty konstruktor i settery, dlatego pola var z wartościami domyślnymi.
 // Modele domenowe zostają niezmienne i bez zależności od Firebase.
@@ -81,3 +85,27 @@ data class ShoppingItemDto(
         addedAt = addedAt?.toInstant(),
     )
 }
+
+data class ChoreDto(
+    var name: String = "",
+    var frequency: String = ChoreFrequency.WEEKLY.name,
+    var assignedTo: String = "",
+    var nextDue: Timestamp? = null,
+    var addedBy: String = "",
+) {
+    fun toDomain(id: String): Chore? {
+        val due = nextDue ?: return null
+        return Chore(
+            id = id,
+            name = name,
+            frequency = ChoreFrequency.fromName(frequency),
+            assignedTo = assignedTo,
+            nextDue = due.toInstant().atZone(ZoneOffset.UTC).toLocalDate(),
+            addedBy = addedBy,
+        )
+    }
+}
+
+// Termin to dzień bez godziny. Zapis w UTC daje ten sam dzień na telefonach w różnych strefach.
+internal fun LocalDate.toDueTimestamp(): Timestamp =
+    Timestamp(atStartOfDay(ZoneOffset.UTC).toEpochSecond(), 0)

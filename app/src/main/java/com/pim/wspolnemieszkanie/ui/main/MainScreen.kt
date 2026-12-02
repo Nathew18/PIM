@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.ui.chores.ChoresScreen
+import com.pim.wspolnemieszkanie.ui.chores.ChoresViewModel
 import com.pim.wspolnemieszkanie.ui.expenses.ExpensesScreen
 import com.pim.wspolnemieszkanie.ui.expenses.ExpensesViewModel
 import com.pim.wspolnemieszkanie.ui.flat.FlatScreen
@@ -37,6 +38,7 @@ fun MainScreen(
     flatViewModel: FlatViewModel,
     expensesViewModel: ExpensesViewModel,
     shoppingViewModel: ShoppingViewModel,
+    choresViewModel: ChoresViewModel,
     onLogout: () -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(Tab.EXPENSES) }
@@ -47,6 +49,7 @@ fun MainScreen(
         if (flat == null) {
             expensesViewModel.unbind()
             shoppingViewModel.unbind()
+            choresViewModel.unbind()
         }
     }
 
@@ -72,7 +75,7 @@ fun MainScreen(
             when (selectedTab) {
                 Tab.EXPENSES -> ExpensesScreen(flat, expensesViewModel)
                 Tab.SHOPPING -> ShoppingScreen(flat, shoppingViewModel)
-                Tab.CHORES -> ChoresScreen()
+                Tab.CHORES -> ChoresScreen(flat, choresViewModel)
                 Tab.FLAT -> FlatScreen(flatViewModel, onLogout)
             }
         }

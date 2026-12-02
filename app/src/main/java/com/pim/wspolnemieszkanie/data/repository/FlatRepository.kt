@@ -132,10 +132,10 @@ class FirestoreFlatRepository(
         return result
     }
 
-    // Firestore nie usuwa podkolekcji razem z dokumentem, więc bez tego wydatki i zakupy zostałyby na zawsze.
+    // Firestore nie usuwa podkolekcji razem z dokumentem, więc bez tego wydatki, zakupy i obowiązki zostałyby na zawsze.
     private suspend fun deleteFlatData(flatId: String) {
         val flatRef = db.collection("flats").document(flatId)
-        listOf("expenses", "settlements", "shopping").forEach { name ->
+        listOf("expenses", "settlements", "shopping", "chores").forEach { name ->
             deleteCollection(flatRef.collection(name))
         }
     }
