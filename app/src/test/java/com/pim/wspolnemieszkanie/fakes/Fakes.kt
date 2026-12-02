@@ -2,6 +2,7 @@ package com.pim.wspolnemieszkanie.fakes
 
 import com.pim.wspolnemieszkanie.data.repository.AuthRepository
 import com.pim.wspolnemieszkanie.data.repository.ChoreRepository
+import com.pim.wspolnemieszkanie.data.repository.ExpenseRepository
 import com.pim.wspolnemieszkanie.data.repository.FlatRepository
 import com.pim.wspolnemieszkanie.data.repository.JoinFlatResult
 import com.pim.wspolnemieszkanie.data.repository.OperationResult
@@ -9,8 +10,12 @@ import com.pim.wspolnemieszkanie.data.repository.ShoppingRepository
 import com.pim.wspolnemieszkanie.data.repository.SignInResult
 import com.pim.wspolnemieszkanie.domain.model.Chore
 import com.pim.wspolnemieszkanie.domain.model.ChoreFrequency
+import com.pim.wspolnemieszkanie.domain.model.Debt
+import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.domain.model.NewChore
+import com.pim.wspolnemieszkanie.domain.model.NewExpense
+import com.pim.wspolnemieszkanie.domain.model.Settlement
 import com.pim.wspolnemieszkanie.domain.model.ShoppingItem
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -85,6 +90,21 @@ fun testItem(id: String, bought: Boolean) = ShoppingItem(
     addedBy = "me",
     addedAt = null,
 )
+
+class FakeExpenseRepository : ExpenseRepository {
+    val expenses = MutableStateFlow<List<Expense>>(emptyList())
+    val settlements = MutableStateFlow<List<Settlement>>(emptyList())
+
+    override fun observeExpenses(flatId: String): Flow<List<Expense>> = expenses
+    override fun observeSettlements(flatId: String): Flow<List<Settlement>> = settlements
+    override suspend fun addExpense(flatId: String, expense: NewExpense) = OperationResult.Success
+    override suspend fun deleteExpense(flatId: String, expenseId: String) = OperationResult.Success
+
+    override suspend fun addSettlements(flatId: String, debts: List<Debt>, createdBy: String): OperationResult {
+        settlements.value += debts.map { Settlement(from = it.from, to = it.to, amount = it.amount) }
+        return OperationResult.Success
+    }
+}
 
 class FakeChoreRepository : ChoreRepository {
     val chores = MutableStateFlow<List<Chore>>(emptyList())

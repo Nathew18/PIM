@@ -43,6 +43,8 @@ class ChoresViewModel(
 
     val currentUserId: String get() = auth.currentUserId.orEmpty()
 
+    val myChores: List<Chore> get() = chores.filter { it.assignedTo == currentUserId }
+
     fun bind(flat: Flat) {
         val sameFlat = flat.id == flatId
         this.flat = flat

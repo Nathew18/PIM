@@ -14,6 +14,7 @@ import com.pim.wspolnemieszkanie.data.repository.FirebaseAuthRepository
 import com.pim.wspolnemieszkanie.data.repository.FirestoreExpenseRepository
 import com.pim.wspolnemieszkanie.data.repository.OperationResult
 import com.pim.wspolnemieszkanie.domain.BalanceCalculator
+import com.pim.wspolnemieszkanie.domain.Money
 import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.domain.model.ExpenseCategory
@@ -51,6 +52,9 @@ class ExpensesViewModel(
     var errorMessage by mutableStateOf<Int?>(null)
         private set
 
+    var paymentError by mutableStateOf<Int?>(null)
+        private set
+
     // Po błędzie Firestore zamyka nasłuch, więc dane wracają dopiero po retry().
     var loadError by mutableStateOf<Int?>(null)
         private set
@@ -64,6 +68,12 @@ class ExpensesViewModel(
     val balances by derivedStateOf { BalanceCalculator.netBalances(expenses, settlements) }
 
     val debts: List<Debt> by derivedStateOf { BalanceCalculator.simplifyDebts(balances) }
+
+    val myDebts: List<Debt> get() = debts.filter { it.from == currentUserId }
+
+    val settledExpenseIds: Set<String> by derivedStateOf {
+        BalanceCalculator.settledExpenseIds(expenses, balances, currentUserId)
+    }
 
     val myBalance: Long get() = balances[currentUserId] ?: 0L
 
@@ -145,10 +155,33 @@ class ExpensesViewModel(
         val flatId = flatId ?: return
         if (isSettling) return
         val current = debts.firstOrNull { it.from == debt.from && it.to == debt.to } ?: return
+        saveSettlements(flatId, listOf(debt.copy(amount = minOf(debt.amount, current.amount))))
+    }
+
+    // false = błąd walidacji, dialog zostaje otwarty.
+    fun payDebt(amountText: String): Boolean {
+        val flatId = flatId ?: return false
+        if (isSettling) return false
+        val amount = Money.parse(amountText)
+        paymentError = when {
+            amount == null || amount <= 0 -> R.string.payment_error_amount
+            amount > myDebts.sumOf { it.amount } -> R.string.payment_error_too_much
+            else -> null
+        }
+        if (paymentError != null || amount == null) return false
+
+        saveSettlements(flatId, BalanceCalculator.allocatePayment(myDebts, amount))
+        return true
+    }
+
+    fun clearPaymentError() {
+        paymentError = null
+    }
+
+    private fun saveSettlements(flatId: String, settled: List<Debt>) {
         isSettling = true
-        val settled = debt.copy(amount = minOf(debt.amount, current.amount))
         viewModelScope.launch {
-            when (repository.addSettlement(flatId, settled, currentUserId)) {
+            when (repository.addSettlements(flatId, settled, currentUserId)) {
                 is OperationResult.Success -> Unit
                 is OperationResult.Error -> {
                     isSettling = false

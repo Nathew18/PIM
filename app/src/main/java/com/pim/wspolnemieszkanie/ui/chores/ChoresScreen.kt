@@ -21,6 +21,7 @@ import com.pim.wspolnemieszkanie.R
 import com.pim.wspolnemieszkanie.domain.model.Flat
 import com.pim.wspolnemieszkanie.ui.chores.components.AddChoreForm
 import com.pim.wspolnemieszkanie.ui.chores.components.ChoreRow
+import com.pim.wspolnemieszkanie.ui.chores.components.MyChoresCard
 import com.pim.wspolnemieszkanie.ui.components.LoadErrorMessage
 import com.pim.wspolnemieszkanie.ui.components.PlaceholderScreen
 import com.pim.wspolnemieszkanie.ui.components.rememberDisplayName
@@ -44,6 +45,9 @@ fun ChoresScreen(flat: Flat?, viewModel: ChoresViewModel) {
     ) {
         item(key = "title") {
             Text(stringResource(R.string.chores_title), style = MaterialTheme.typography.headlineMedium)
+        }
+        if (!viewModel.isLoading && viewModel.loadError == null) {
+            item(key = "myChores") { MyChoresCard(viewModel.myChores) }
         }
         item(key = "form") {
             AddChoreForm(

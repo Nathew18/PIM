@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +30,7 @@ fun BalanceCard(
     currentUserId: String,
     displayName: (String) -> String,
     onSettle: (Debt) -> Unit,
+    onPay: () -> Unit,
 ) {
     Card(
         Modifier.fillMaxWidth(),
@@ -36,19 +38,27 @@ fun BalanceCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.balance_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                when {
-                    myBalance > 0 -> stringResource(R.string.balance_owed_to_you, Money.format(myBalance))
-                    myBalance < 0 -> stringResource(R.string.balance_you_owe, Money.format(-myBalance))
-                    else -> stringResource(R.string.balance_settled)
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = when {
-                    myBalance < 0 -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onPrimaryContainer
-                },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        myBalance > 0 -> stringResource(R.string.balance_owed_to_you, Money.format(myBalance))
+                        myBalance < 0 -> stringResource(R.string.balance_you_owe, Money.format(-myBalance))
+                        else -> stringResource(R.string.balance_settled)
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        myBalance < 0 -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                if (myBalance < 0) {
+                    Button(onClick = onPay, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.payment_action))
+                    }
+                }
+            }
 
             if (debts.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -57,8 +67,8 @@ fun BalanceCard(
                     DebtRow(
                         debt = debt,
                         displayName = displayName,
-                        // Spłatę może oznaczyć dłużnik albo wierzyciel.
-                        canSettle = debt.from == currentUserId || debt.to == currentUserId,
+                        // Dłużnik ma przycisk „Spłać” przy saldzie, tu otrzymanie pieniędzy potwierdza wierzyciel.
+                        canSettle = debt.to == currentUserId,
                         onSettle = { onSettle(debt) },
                     )
                 }

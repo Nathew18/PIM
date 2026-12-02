@@ -21,7 +21,7 @@ interface ExpenseRepository {
     fun observeSettlements(flatId: String): Flow<List<Settlement>>
     suspend fun addExpense(flatId: String, expense: NewExpense): OperationResult
     suspend fun deleteExpense(flatId: String, expenseId: String): OperationResult
-    suspend fun addSettlement(flatId: String, debt: Debt, createdBy: String): OperationResult
+    suspend fun addSettlements(flatId: String, debts: List<Debt>, createdBy: String): OperationResult
 }
 
 class FirestoreExpenseRepository(
@@ -72,16 +72,22 @@ class FirestoreExpenseRepository(
     override suspend fun deleteExpense(flatId: String, expenseId: String): OperationResult =
         runOperation { expenses(flatId).document(expenseId).delete().await() }
 
-    override suspend fun addSettlement(flatId: String, debt: Debt, createdBy: String): OperationResult =
+    // Batch, żeby wpłata podzielona między kilka osób nie zapisała się tylko częściowo.
+    override suspend fun addSettlements(flatId: String, debts: List<Debt>, createdBy: String): OperationResult =
         runOperation {
-            settlements(flatId).add(
-                hashMapOf(
-                    "from" to debt.from,
-                    "to" to debt.to,
-                    "amount" to debt.amount,
-                    "date" to Timestamp.now(),
-                    "createdBy" to createdBy,
-                ),
-            ).await()
+            val batch = db.batch()
+            debts.forEach { debt ->
+                batch.set(
+                    settlements(flatId).document(),
+                    hashMapOf(
+                        "from" to debt.from,
+                        "to" to debt.to,
+                        "amount" to debt.amount,
+                        "date" to Timestamp.now(),
+                        "createdBy" to createdBy,
+                    ),
+                )
+            }
+            batch.commit().await()
         }
 }
