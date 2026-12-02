@@ -43,6 +43,22 @@ class ChoresViewModelTest {
     }
 
     @Test
+    fun shouldListOnlyMyChoresByDueDate_whenOthersHaveChoresToo() {
+        // given
+        viewModel.bind(testFlat())
+
+        // when
+        repository.chores.value = listOf(
+            testChore("myLater", nextDue = today.plusDays(7)),
+            testChore("foreign", nextDue = today.plusDays(2)).copy(assignedTo = "other"),
+            testChore("mySooner", nextDue = today.plusDays(1)),
+        )
+
+        // then
+        assertEquals(listOf("mySooner", "myLater"), viewModel.myChores.map { it.id })
+    }
+
+    @Test
     fun shouldShowChoresAgain_whenRetryingAfterLoadError() {
         // given
         repository.failObserving = true

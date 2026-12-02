@@ -96,6 +96,14 @@
     <string name="debt_settle">Spłacone</string>
     <string name="debt_settle_title">Oznaczyć jako spłacone?</string>
     <string name="debt_settle_message">%1$s → %2$s: %3$s.\nZrób to dopiero, gdy pieniądze faktycznie zostały oddane.</string>
+    <string name="payment_action">Spłać</string>
+    <string name="payment_title">Spłata długu</string>
+    <string name="payment_amount">Kwota (zł)</string>
+    <string name="payment_owed">Do spłaty: %1$s</string>
+    <string name="payment_hint">Aplikacja tylko zapisuje spłatę, pieniądze przekaż osobno.</string>
+    <string name="payment_error_amount">Podaj poprawną kwotę, np. 12,50</string>
+    <string name="payment_error_too_much">Kwota jest większa niż dług (%1$s)</string>
+    <string name="expense_settled_stamp">SPŁACONE</string>
     <string name="expense_details_amount">Kwota: %1$s</string>
     <string name="expense_details_paid_by">Zapłacił(a): %1$s</string>
     <string name="expense_details_split">Podział</string>
@@ -135,6 +143,8 @@
 
     <!-- Obowiązki -->
     <string name="chores_title">Obowiązki</string>
+    <string name="my_chores_title">Moje obowiązki</string>
+    <string name="my_chores_empty">Nie masz teraz żadnych obowiązków.</string>
     <string name="chores_empty">Nie ma jeszcze obowiązków.</string>
     <string name="chore_name">Co trzeba zrobić?</string>
     <string name="chore_frequency">Jak często</string>

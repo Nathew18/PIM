@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import com.pim.wspolnemieszkanie.ui.expenses.components.BalanceCard
 import com.pim.wspolnemieszkanie.ui.expenses.components.ExpenseDetailsDialog
 import com.pim.wspolnemieszkanie.ui.expenses.components.ExpenseRow
 import com.pim.wspolnemieszkanie.ui.expenses.components.HistoryHeader
+import com.pim.wspolnemieszkanie.ui.expenses.components.PayDebtDialog
 import com.pim.wspolnemieszkanie.ui.expenses.components.SettleDebtDialog
 import com.pim.wspolnemieszkanie.ui.expenses.components.SettlementRow
 import kotlinx.coroutines.launch
@@ -68,6 +70,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
 
     var selectedExpense by remember { mutableStateOf<Expense?>(null) }
     var debtToSettle by remember { mutableStateOf<Debt?>(null) }
+    var showPayDialog by rememberSaveable { mutableStateOf(false) }
     val displayName = rememberDisplayName(viewModel.currentUserId, viewModel.memberIds, viewModel.memberNames)
 
     Box(Modifier.fillMaxSize()) {
@@ -79,6 +82,7 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
                 displayName = displayName,
                 onExpenseClick = { selectedExpense = it },
                 onSettle = { debtToSettle = it },
+                onPay = { showPayDialog = true },
             )
         }
 
@@ -116,6 +120,20 @@ fun ExpensesScreen(flat: Flat?, viewModel: ExpensesViewModel) {
             onDismiss = { debtToSettle = null },
         )
     }
+
+    if (showPayDialog) {
+        PayDebtDialog(
+            debts = viewModel.myDebts,
+            displayName = displayName,
+            error = viewModel.paymentError,
+            onAmountChange = viewModel::clearPaymentError,
+            onConfirm = viewModel::payDebt,
+            onDismiss = {
+                showPayDialog = false
+                viewModel.clearPaymentError()
+            },
+        )
+    }
 }
 
 @Composable
@@ -124,6 +142,7 @@ private fun ExpensesList(
     displayName: (String) -> String,
     onExpenseClick: (Expense) -> Unit,
     onSettle: (Debt) -> Unit,
+    onPay: () -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
@@ -140,6 +159,7 @@ private fun ExpensesList(
                 currentUserId = viewModel.currentUserId,
                 displayName = displayName,
                 onSettle = onSettle,
+                onPay = onPay,
             )
         }
 
@@ -181,6 +201,7 @@ private fun ExpensesList(
                 expense = expense,
                 myShare = expense.shares[viewModel.currentUserId],
                 paidByName = displayName(expense.paidBy),
+                isSettled = expense.id in viewModel.settledExpenseIds,
                 onClick = { onExpenseClick(expense) },
             )
         }

@@ -3,6 +3,7 @@ package com.pim.wspolnemieszkanie.domain
 import com.pim.wspolnemieszkanie.domain.model.Debt
 import com.pim.wspolnemieszkanie.domain.model.Expense
 import com.pim.wspolnemieszkanie.domain.model.Settlement
+import java.time.Instant
 
 // Bez Firebase, żeby dało się to sprawdzić testami jednostkowymi.
 object BalanceCalculator {
@@ -59,5 +60,34 @@ object BalanceCalculator {
             if (isOwed == transfer) creditors.removeAt(0) else creditors[0] = creditor to isOwed - transfer
         }
         return result
+    }
+
+    // Jedna wpłata może pokryć długi wobec kilku osób, po kolei, aż skończą się pieniądze.
+    fun allocatePayment(debts: List<Debt>, amount: Long): List<Debt> {
+        var left = amount
+        return debts.mapNotNull { debt ->
+            val paid = minOf(debt.amount, left)
+            left -= paid
+            if (paid > 0) debt.copy(amount = paid) else null
+        }
+    }
+
+    // Spłaty są między osobami, a nie do konkretnego wydatku, więc przyjmujemy, że pokrywają najpierw
+    // najstarsze wydatki. Obecny dług danej osoby to zatem jej udziały w najnowszych wydatkach.
+    // Uczestnik widzi wydatek jako spłacony po pokryciu swojego udziału, pozostali po pokryciu wszystkich.
+    fun settledExpenseIds(expenses: List<Expense>, balances: Map<String, Long>, viewerId: String): Set<String> {
+        val debtLeft = balances.filterValues { it < 0 }.mapValues { -it.value }.toMutableMap()
+        val newestFirst = expenses.sortedWith(
+            compareByDescending<Expense> { it.date ?: Instant.MAX }.thenBy { it.id },
+        )
+        return newestFirst.filter { expense ->
+            val owing = expense.shares.filter { (uid, share) -> uid != expense.paidBy && share > 0 }
+            val unpaid = owing.filter { (uid, share) ->
+                val left = debtLeft[uid] ?: 0L
+                debtLeft[uid] = maxOf(0L, left - share)
+                left > 0
+            }.keys
+            if (viewerId in owing) viewerId !in unpaid else owing.isNotEmpty() && unpaid.isEmpty()
+        }.map { it.id }.toSet()
     }
 }
